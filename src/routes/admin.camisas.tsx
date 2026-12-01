@@ -23,7 +23,6 @@ export const Route = createFileRoute("/admin/camisas")({
   component: AdminCamisas,
 });
 
-const PRECO_UNITARIO = 65;
 const TAMANHOS = ["PP", "P", "M", "G", "GG", "XG"] as const;
 const GENEROS = [
   { value: "masculino", label: "Masculino" },
@@ -34,10 +33,22 @@ function chave(genero: string, tamanho: string) {
   return `${genero}:${tamanho}`;
 }
 
+type Rodada = {
+  id: string;
+  numero: number;
+  preco_unitario: number;
+  tamanhos_indisponiveis: string[];
+  status: "aberta" | "encerrada";
+};
+
+const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
+
 type Item = { tamanho: string; quantidade: number; genero: string };
 type Pedido = {
   id: string;
   status: "pendente" | "atendido";
+  pago: boolean;
+  rodada_id: string;
   created_at: string;
   socios: { nome_completo: string } | null;
   unidades: { numero: string; nome: string | null } | null;
@@ -60,19 +71,38 @@ function imageToDataUrl(src: string): Promise<string | null> {
 }
 
 function AdminCamisas() {
-  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [todosPedidos, setTodosPedidos] = useState<Pedido[]>([]);
+  const [rodadas, setRodadas] = useState<Rodada[]>([]);
+  const [rodadaId, setRodadaId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const rodada = rodadas.find((r) => r.id === rodadaId) ?? null;
+  const PRECO_UNITARIO = rodada?.preco_unitario ?? 0;
+  const pedidos = useMemo(
+    () => todosPedidos.filter((p) => p.rodada_id === rodadaId),
+    [todosPedidos, rodadaId],
+  );
 
   const load = async () => {
     setLoading(true);
+    const { data: rods } = await supabase
+      .from("camisa_rodadas")
+      .select("id, numero, preco_unitario, tamanhos_indisponiveis, status")
+      .order("numero", { ascending: false });
+    const lista = ((rods as unknown as Rodada[]) ?? []).map((r) => ({
+      ...r,
+      preco_unitario: Number(r.preco_unitario),
+    }));
+    setRodadas(lista);
+    setRodadaId((cur) => cur ?? (lista.find((r) => r.status === "aberta") ?? lista[0])?.id ?? null);
     const { data, error } = await supabase
       .from("camisa_pedidos")
       .select(
-        "id, status, created_at, socios(nome_completo), unidades(numero, nome), camisa_pedido_itens(tamanho, quantidade, genero)",
+        "id, status, pago, rodada_id, created_at, socios(nome_completo), unidades(numero, nome), camisa_pedido_itens(tamanho, quantidade, genero)",
       )
       .order("created_at", { ascending: false });
     if (error) toast.error(error.message);
-    setPedidos((data as unknown as Pedido[]) ?? []);
+    setTodosPedidos((data as unknown as Pedido[]) ?? []);
     setLoading(false);
   };
 
@@ -95,13 +125,49 @@ function AdminCamisas() {
   const totalGeral = Object.values(totaisPorGeneroTamanho).reduce((a, b) => a + b, 0);
 
   async function handleMarcarAtendido(id: string) {
-    const { error } = await supabase.from("camisa_pedidos").update({ status: "atendido" }).eq("id", id);
+    const { error } = await supabase
+      .from("camisa_pedidos")
+      .update({ status: "atendido" })
+      .eq("id", id);
     if (error) {
       toast.error(error.message);
       return;
     }
-    setPedidos((prev) => prev.map((p) => (p.id === id ? { ...p, status: "atendido" } : p)));
+    setTodosPedidos((prev) => prev.map((p) => (p.id === id ? { ...p, status: "atendido" } : p)));
   }
+
+  async function handleTogglePago(p: Pedido) {
+    const pago = !p.pago;
+    const { error } = await supabase
+      .from("camisa_pedidos")
+      .update({ pago, pago_em: pago ? new Date().toISOString() : null })
+      .eq("id", p.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setTodosPedidos((prev) => prev.map((x) => (x.id === p.id ? { ...x, pago } : x)));
+  }
+
+  async function handleToggleRodada() {
+    if (!rodada) return;
+    const status = rodada.status === "aberta" ? "encerrada" : "aberta";
+    const { error } = await supabase.from("camisa_rodadas").update({ status }).eq("id", rodada.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setRodadas((prev) => prev.map((r) => (r.id === rodada.id ? { ...r, status } : r)));
+    toast.success(status === "aberta" ? "Pedidos reabertos." : "Pedidos encerrados.");
+  }
+
+  const totalPago = pedidos
+    .filter((p) => p.pago)
+    .reduce(
+      (s, p) => s + p.camisa_pedido_itens.reduce((a, i) => a + i.quantidade, 0) * PRECO_UNITARIO,
+      0,
+    );
+  const totalAReceber = totalGeral * PRECO_UNITARIO - totalPago;
 
   async function handleExportarPDF() {
     const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -140,7 +206,11 @@ function AdminCamisas() {
     doc.setTextColor(120);
     doc.text(`Gerado em ${new Date().toLocaleString("pt-BR")}`, marginX, y);
     y += 8;
-    doc.text(`Valor unitário: R$ ${PRECO_UNITARIO.toFixed(2).replace(".", ",")}`, marginX, y);
+    doc.text(
+      `Pedido nº ${rodada?.numero ?? "—"} — Valor unitário: ${brl(PRECO_UNITARIO)}`,
+      marginX,
+      y,
+    );
     y += 24;
     doc.setTextColor(0);
 
@@ -173,7 +243,11 @@ function AdminCamisas() {
       doc.setFont("helvetica", "bold");
       doc.text(`Subtotal ${g.label}`, marginX, y);
       doc.text(String(subtotalGenero), marginX + 60, y);
-      doc.text(`R$ ${(subtotalGenero * PRECO_UNITARIO).toFixed(2).replace(".", ",")}`, marginX + 120, y);
+      doc.text(
+        `R$ ${(subtotalGenero * PRECO_UNITARIO).toFixed(2).replace(".", ",")}`,
+        marginX + 120,
+        y,
+      );
       y += 26;
     }
 
@@ -201,7 +275,9 @@ function AdminCamisas() {
       ensureSpace(40);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
-      const unidadeLabel = p.unidades ? `Unidade ${p.unidades.numero}${p.unidades.nome ? " — " + p.unidades.nome : ""}` : "Unidade —";
+      const unidadeLabel = p.unidades
+        ? `Unidade ${p.unidades.numero}${p.unidades.nome ? " — " + p.unidades.nome : ""}`
+        : "Unidade —";
       doc.text(`${unidadeLabel} (${p.socios?.nome_completo ?? "—"})`, marginX, y);
       y += 14;
       doc.setFont("helvetica", "normal");
@@ -210,12 +286,17 @@ function AdminCamisas() {
         .map((i) => `${i.quantidade}× ${i.tamanho} (${i.genero === "feminino" ? "Fem" : "Masc"})`)
         .join(", ");
       const dataStr = new Date(p.created_at).toLocaleDateString("pt-BR");
-      const lines = doc.splitTextToSize(`${resumo} — ${dataStr} — ${p.status === "atendido" ? "Atendido" : "Pendente"}`, pageW - marginX * 2);
+      const lines = doc.splitTextToSize(
+        `${resumo} — ${dataStr} — ${p.status === "atendido" ? "Atendido" : "Pendente"} — ${p.pago ? "PAGO" : "NÃO PAGO"}`,
+        pageW - marginX * 2,
+      );
       doc.text(lines, marginX, y);
       y += lines.length * 13 + 10;
     }
 
-    doc.save(`pedido-camisas-lavoura-${new Date().toISOString().slice(0, 10)}.pdf`);
+    doc.save(
+      `pedido-camisas-lavoura-${rodada ? "pedido" + rodada.numero + "-" : ""}${new Date().toISOString().slice(0, 10)}.pdf`,
+    );
   }
 
   return (
@@ -225,6 +306,24 @@ function AdminCamisas() {
         <Button onClick={handleExportarPDF} disabled={pedidos.length === 0}>
           <FileDown className="mr-2 h-4 w-4" /> Exportar PDF
         </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {rodadas.map((r) => (
+          <Button
+            key={r.id}
+            size="sm"
+            variant={r.id === rodadaId ? "default" : "outline"}
+            onClick={() => setRodadaId(r.id)}
+          >
+            Pedido nº {r.numero} · {r.status === "aberta" ? "Aberto" : "Encerrado"}
+          </Button>
+        ))}
+        {rodada && (
+          <Button size="sm" variant="ghost" onClick={handleToggleRodada}>
+            {rodada.status === "aberta" ? "Encerrar pedidos" : "Reabrir pedidos"}
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -237,13 +336,21 @@ function AdminCamisas() {
           <div className="flex-1">
             <p className="text-sm text-muted-foreground">Camisa polo oficial Lavoura</p>
             <p className="mt-1 text-2xl font-semibold text-foreground">
-              R$ {PRECO_UNITARIO.toFixed(2).replace(".", ",")}
+              {brl(PRECO_UNITARIO)}
               <span className="text-sm font-normal text-muted-foreground"> / unidade</span>
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
               {totalGeral} {totalGeral === 1 ? "camisa pedida" : "camisas pedidas"} no total — R${" "}
               {(totalGeral * PRECO_UNITARIO).toFixed(2).replace(".", ",")}
             </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Recebido: {brl(totalPago)} · A receber: {brl(totalAReceber)}
+            </p>
+            {rodada && rodada.tamanhos_indisponiveis.length > 0 && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Tamanho {rodada.tamanhos_indisponiveis.join(", ")} indisponível neste pedido.
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -257,8 +364,11 @@ function AdminCamisas() {
             <div key={g.value}>
               <p className="mb-2 text-sm font-medium text-foreground">{g.label}</p>
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-                {TAMANHOS.map((t) => (
-                  <div key={chave(g.value, t)} className="rounded-md border border-border p-3 text-center">
+                {TAMANHOS.filter((t) => !rodada?.tamanhos_indisponiveis.includes(t)).map((t) => (
+                  <div
+                    key={chave(g.value, t)}
+                    className="rounded-md border border-border p-3 text-center"
+                  >
                     <p className="text-xs font-medium text-muted-foreground">{t}</p>
                     <p className="text-xl font-semibold text-foreground">
                       {totaisPorGeneroTamanho[chave(g.value, t)] ?? 0}
@@ -290,6 +400,7 @@ function AdminCamisas() {
                   <TableHead>Data</TableHead>
                   <TableHead>Valor</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Pagamento</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -299,16 +410,23 @@ function AdminCamisas() {
                   return (
                     <TableRow key={p.id}>
                       <TableCell>
-                        {p.unidades ? `${p.unidades.numero}${p.unidades.nome ? " — " + p.unidades.nome : ""}` : "—"}
+                        {p.unidades
+                          ? `${p.unidades.numero}${p.unidades.nome ? " — " + p.unidades.nome : ""}`
+                          : "—"}
                       </TableCell>
                       <TableCell>{p.socios?.nome_completo ?? "—"}</TableCell>
                       <TableCell>
                         {p.camisa_pedido_itens
-                          .map((i) => `${i.quantidade}× ${i.tamanho} (${i.genero === "feminino" ? "Fem" : "Masc"})`)
+                          .map(
+                            (i) =>
+                              `${i.quantidade}× ${i.tamanho} (${i.genero === "feminino" ? "Fem" : "Masc"})`,
+                          )
                           .join(", ")}
                       </TableCell>
                       <TableCell>{new Date(p.created_at).toLocaleDateString("pt-BR")}</TableCell>
-                      <TableCell>R$ {(qtd * PRECO_UNITARIO).toFixed(2).replace(".", ",")}</TableCell>
+                      <TableCell>
+                        R$ {(qtd * PRECO_UNITARIO).toFixed(2).replace(".", ",")}
+                      </TableCell>
                       <TableCell>
                         <Badge variant={p.status === "atendido" ? "outline" : "secondary"}>
                           {p.status === "atendido" ? (
@@ -323,8 +441,21 @@ function AdminCamisas() {
                         </Badge>
                       </TableCell>
                       <TableCell>
+                        <Button
+                          size="sm"
+                          variant={p.pago ? "default" : "destructive"}
+                          onClick={() => handleTogglePago(p)}
+                        >
+                          {p.pago ? "Pago ✓" : "Não pago"}
+                        </Button>
+                      </TableCell>
+                      <TableCell>
                         {p.status !== "atendido" && (
-                          <Button size="sm" variant="ghost" onClick={() => handleMarcarAtendido(p.id)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleMarcarAtendido(p.id)}
+                          >
                             Marcar atendido
                           </Button>
                         )}
