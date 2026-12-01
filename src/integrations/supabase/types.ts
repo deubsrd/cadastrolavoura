@@ -109,6 +109,48 @@ export type Database = {
           },
         ]
       }
+      camisa_pedidos_publicos: {
+        Row: {
+          atendido: boolean
+          created_at: string
+          genero: string
+          id: string
+          lote_id: string
+          nome: string
+          pago: boolean
+          pago_em: string | null
+          rodada_id: string
+          tamanho: string
+          unidade_id: string
+        }
+        Insert: {
+          atendido?: boolean
+          created_at?: string
+          genero: string
+          id?: string
+          lote_id: string
+          nome: string
+          pago?: boolean
+          pago_em?: string | null
+          rodada_id: string
+          tamanho: string
+          unidade_id: string
+        }
+        Update: {
+          atendido?: boolean
+          pago?: boolean
+          pago_em?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "camisa_pedidos_publicos_unidade_id_fkey"
+            columns: ["unidade_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       camisa_rodadas: {
         Row: {
           created_at: string
@@ -1967,6 +2009,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      criar_pedido_camisa_publico: {
+        Args: { p_itens: Json; p_unidade_id: string }
+        Returns: number
+      }
       get_my_unidade_id: { Args: Record<PropertyKey, never>; Returns: string }
       has_role: {
         Args: {

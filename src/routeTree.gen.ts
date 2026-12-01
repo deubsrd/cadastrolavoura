@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as CadastroRouteImport } from './routes/cadastro'
+import { Route as CamisasRouteImport } from './routes/camisas'
 import { Route as DefinirSenhaRouteImport } from './routes/definir-senha'
 import { Route as ObrigadoRouteImport } from './routes/obrigado'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -64,6 +65,11 @@ const AppRoute = AppRouteImport.update({
 const CadastroRoute = CadastroRouteImport.update({
   id: '/cadastro',
   path: '/cadastro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CamisasRoute = CamisasRouteImport.update({
+  id: '/camisas',
+  path: '/camisas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DefinirSenhaRoute = DefinirSenhaRouteImport.update({
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/cadastro': typeof CadastroRoute
+  '/camisas': typeof CamisasRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
   '/admin/camisas': typeof AdminCamisasRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cadastro': typeof CadastroRoute
+  '/camisas': typeof CamisasRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
   '/admin/camisas': typeof AdminCamisasRoute
@@ -306,6 +314,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/cadastro': typeof CadastroRoute
+  '/camisas': typeof CamisasRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
   '/admin/camisas': typeof AdminCamisasRoute
@@ -346,6 +355,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/cadastro'
+    | '/camisas'
     | '/definir-senha'
     | '/obrigado'
     | '/admin/camisas'
@@ -382,6 +392,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/cadastro'
+    | '/camisas'
     | '/definir-senha'
     | '/obrigado'
     | '/admin/camisas'
@@ -418,6 +429,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/cadastro'
+    | '/camisas'
     | '/definir-senha'
     | '/obrigado'
     | '/admin/camisas'
@@ -457,6 +469,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
   CadastroRoute: typeof CadastroRoute
+  CamisasRoute: typeof CamisasRoute
   DefinirSenhaRoute: typeof DefinirSenhaRoute
   ObrigadoRoute: typeof ObrigadoRoute
 }
@@ -489,6 +502,13 @@ declare module '@tanstack/react-router' {
       path: '/cadastro'
       fullPath: '/cadastro'
       preLoaderRoute: typeof CadastroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/camisas': {
+      id: '/camisas'
+      path: '/camisas'
+      fullPath: '/camisas'
+      preLoaderRoute: typeof CamisasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/definir-senha': {
@@ -819,6 +839,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AppRoute: AppRouteWithChildren,
   CadastroRoute: CadastroRoute,
+  CamisasRoute: CamisasRoute,
   DefinirSenhaRoute: DefinirSenhaRoute,
   ObrigadoRoute: ObrigadoRoute,
 }

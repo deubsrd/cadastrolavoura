@@ -43,6 +43,18 @@ type Rodada = {
 
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
+type PedidoPublico = {
+  id: string;
+  rodada_id: string;
+  unidade_id: string;
+  nome: string;
+  genero: string;
+  tamanho: string;
+  pago: boolean;
+  created_at: string;
+  unidades: { numero: string; nome: string | null } | null;
+};
+
 type Item = { tamanho: string; quantidade: number; genero: string };
 type Pedido = {
   id: string;
@@ -72,6 +84,7 @@ function imageToDataUrl(src: string): Promise<string | null> {
 
 function AdminCamisas() {
   const [todosPedidos, setTodosPedidos] = useState<Pedido[]>([]);
+  const [todosPublicos, setTodosPublicos] = useState<PedidoPublico[]>([]);
   const [rodadas, setRodadas] = useState<Rodada[]>([]);
   const [rodadaId, setRodadaId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -83,8 +96,32 @@ function AdminCamisas() {
     [todosPedidos, rodadaId],
   );
 
+  const publicos = useMemo(
+    () => todosPublicos.filter((p) => p.rodada_id === rodadaId),
+    [todosPublicos, rodadaId],
+  );
+  const publicosPorUnidade = useMemo(() => {
+    const m = new Map<string, { label: string; itens: PedidoPublico[] }>();
+    for (const p of publicos) {
+      const label = p.unidades
+        ? `${p.unidades.numero}${p.unidades.nome ? " — " + p.unidades.nome : ""}`
+        : "—";
+      const g = m.get(p.unidade_id) ?? { label, itens: [] };
+      g.itens.push(p);
+      m.set(p.unidade_id, g);
+    }
+    return [...m.entries()].map(([unidadeId, g]) => ({ unidadeId, ...g }));
+  }, [publicos]);
+
   const load = async () => {
     setLoading(true);
+    const { data: pubs } = await supabase
+      .from("camisa_pedidos_publicos")
+      .select(
+        "id, rodada_id, unidade_id, nome, genero, tamanho, pago, created_at, unidades(numero, nome)",
+      )
+      .order("created_at", { ascending: true });
+    setTodosPublicos((pubs as unknown as PedidoPublico[]) ?? []);
     const { data: rods } = await supabase
       .from("camisa_rodadas")
       .select("id, numero, preco_unitario, tamanhos_indisponiveis, status")
@@ -119,8 +156,12 @@ function AdminCamisas() {
         totals[k] = (totals[k] ?? 0) + i.quantidade;
       }
     }
+    for (const i of publicos) {
+      const k = chave(i.genero, i.tamanho);
+      totals[k] = (totals[k] ?? 0) + 1;
+    }
     return totals;
-  }, [pedidos]);
+  }, [pedidos, publicos]);
 
   const totalGeral = Object.values(totaisPorGeneroTamanho).reduce((a, b) => a + b, 0);
 
@@ -161,12 +202,32 @@ function AdminCamisas() {
     toast.success(status === "aberta" ? "Pedidos reabertos." : "Pedidos encerrados.");
   }
 
-  const totalPago = pedidos
-    .filter((p) => p.pago)
-    .reduce(
-      (s, p) => s + p.camisa_pedido_itens.reduce((a, i) => a + i.quantidade, 0) * PRECO_UNITARIO,
-      0,
+  async function handleTogglePagoUnidade(unidadeId: string, pago: boolean) {
+    if (!rodadaId) return;
+    const { error } = await supabase
+      .from("camisa_pedidos_publicos")
+      .update({ pago, pago_em: pago ? new Date().toISOString() : null })
+      .eq("rodada_id", rodadaId)
+      .eq("unidade_id", unidadeId);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setTodosPublicos((prev) =>
+      prev.map((x) =>
+        x.rodada_id === rodadaId && x.unidade_id === unidadeId ? { ...x, pago } : x,
+      ),
     );
+  }
+
+  const totalPago =
+    pedidos
+      .filter((p) => p.pago)
+      .reduce(
+        (s, p) => s + p.camisa_pedido_itens.reduce((a, i) => a + i.quantidade, 0) * PRECO_UNITARIO,
+        0,
+      ) +
+    publicos.filter((p) => p.pago).length * PRECO_UNITARIO;
   const totalAReceber = totalGeral * PRECO_UNITARIO - totalPago;
 
   async function handleExportarPDF() {
@@ -294,6 +355,28 @@ function AdminCamisas() {
       y += lines.length * 13 + 10;
     }
 
+    for (const g of publicosPorUnidade) {
+      ensureSpace(40);
+      const pagas = g.itens.filter((i) => i.pago).length;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text(
+        `Unidade ${g.label} (link) — ${g.itens.length} camisa(s) — ${pagas === g.itens.length ? "PAGO" : "NÃO PAGO"}`,
+        marginX,
+        y,
+      );
+      y += 14;
+      doc.setFont("helvetica", "normal");
+      const lines = doc.splitTextToSize(
+        g.itens
+          .map((i) => `${i.nome} (${i.tamanho}, ${i.genero === "feminino" ? "Fem" : "Masc"})`)
+          .join("; "),
+        pageW - marginX * 2,
+      );
+      doc.text(lines, marginX, y);
+      y += lines.length * 13 + 10;
+    }
+
     doc.save(
       `pedido-camisas-lavoura-${rodada ? "pedido" + rodada.numero + "-" : ""}${new Date().toISOString().slice(0, 10)}.pdf`,
     );
@@ -303,7 +386,10 @@ function AdminCamisas() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-foreground">Pedidos de Camisa</h1>
-        <Button onClick={handleExportarPDF} disabled={pedidos.length === 0}>
+        <Button
+          onClick={handleExportarPDF}
+          disabled={pedidos.length === 0 && publicos.length === 0}
+        >
           <FileDown className="mr-2 h-4 w-4" /> Exportar PDF
         </Button>
       </div>
@@ -378,6 +464,55 @@ function AdminCamisas() {
               </div>
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Pedidos pelo link (sem login)</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Link para o grupo: {typeof window !== "undefined" ? window.location.origin : ""}/camisas
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {publicosPorUnidade.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhum pedido pelo link neste pedido ainda.
+            </p>
+          ) : (
+            publicosPorUnidade.map((g) => {
+              const pago = g.itens.every((i) => i.pago);
+              return (
+                <div
+                  key={g.unidadeId}
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border p-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">
+                      Unidade {g.label} · {g.itens.length}{" "}
+                      {g.itens.length === 1 ? "camisa" : "camisas"} ·{" "}
+                      {brl(g.itens.length * PRECO_UNITARIO)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {g.itens
+                        .map(
+                          (i) =>
+                            `${i.nome} — ${i.tamanho} (${i.genero === "feminino" ? "Fem" : "Masc"})`,
+                        )
+                        .join("; ")}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={pago ? "default" : "destructive"}
+                    onClick={() => handleTogglePagoUnidade(g.unidadeId, !pago)}
+                  >
+                    {pago ? "Pago ✓" : "Não pago"}
+                  </Button>
+                </div>
+              );
+            })
+          )}
         </CardContent>
       </Card>
 
