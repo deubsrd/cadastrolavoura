@@ -78,6 +78,13 @@
       "when": 1796137951624,
       "tag": "0010_camisa_rodadas_pagamento",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796138145244,
+      "tag": "0011_restrict_camisa_rodadas_read_access",
+      "breakpoints": true
     }
   ]
 }
