@@ -71,6 +71,13 @@
       "when": 1795480566170,
       "tag": "0009_fix_unidades_anon_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796137951624,
+      "tag": "0010_camisa_rodadas_pagamento",
+      "breakpoints": true
     }
   ]
 }

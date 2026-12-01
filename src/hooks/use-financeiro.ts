@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { MonthRecord, DEFAULT_DATA, DREData, CustomItem, getMonthLabel } from "@/lib/dre-structure";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import type { Json as DatabaseJson } from "@/integrations/supabase/types";
+
+type Json = NonNullable<DatabaseJson>;
 
 export function useFinanceiro(unidadeId: string | null) {
   const [records, setRecords] = useState<MonthRecord[]>([]);
