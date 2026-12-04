@@ -44,7 +44,6 @@ import { Route as AdminSocialInboxRouteImport } from './routes/admin.social.inbo
 import { Route as AdminSocialRankingRouteImport } from './routes/admin.social.ranking'
 import { Route as AdminSocialRespostasRouteImport } from './routes/admin.social.respostas'
 import { Route as AdminSocialTemplatesRouteImport } from './routes/admin.social.templates'
-import { Route as ApiPublicTmpExportStorageRouteImport } from './routes/api/public/tmp-export-storage'
 import { Route as AdminSocialAutomacoesIndexRouteImport } from './routes/admin.social.automacoes.index'
 import { Route as AdminSocialAutomacoesIdRouteImport } from './routes/admin.social.automacoes.$id'
 
@@ -223,12 +222,6 @@ const AdminSocialTemplatesRoute = AdminSocialTemplatesRouteImport.update({
   path: '/templates',
   getParentRoute: () => AdminSocialRoute,
 } as any)
-const ApiPublicTmpExportStorageRoute =
-  ApiPublicTmpExportStorageRouteImport.update({
-    id: '/api/public/tmp-export-storage',
-    path: '/api/public/tmp-export-storage',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const AdminSocialAutomacoesIndexRoute =
   AdminSocialAutomacoesIndexRouteImport.update({
     id: '/automacoes/',
@@ -275,7 +268,6 @@ export interface FileRoutesByFullPath {
   '/admin/social/ranking': typeof AdminSocialRankingRoute
   '/admin/social/respostas': typeof AdminSocialRespostasRoute
   '/admin/social/templates': typeof AdminSocialTemplatesRoute
-  '/api/public/tmp-export-storage': typeof ApiPublicTmpExportStorageRoute
   '/admin/sdr/': typeof AdminSdrIndexRoute
   '/admin/social/': typeof AdminSocialIndexRoute
   '/admin/social/automacoes/$id': typeof AdminSocialAutomacoesIdRoute
@@ -311,7 +303,6 @@ export interface FileRoutesByTo {
   '/admin/social/ranking': typeof AdminSocialRankingRoute
   '/admin/social/respostas': typeof AdminSocialRespostasRoute
   '/admin/social/templates': typeof AdminSocialTemplatesRoute
-  '/api/public/tmp-export-storage': typeof ApiPublicTmpExportStorageRoute
   '/admin/sdr': typeof AdminSdrIndexRoute
   '/admin/social': typeof AdminSocialIndexRoute
   '/admin/social/automacoes/$id': typeof AdminSocialAutomacoesIdRoute
@@ -352,7 +343,6 @@ export interface FileRoutesById {
   '/admin/social/ranking': typeof AdminSocialRankingRoute
   '/admin/social/respostas': typeof AdminSocialRespostasRoute
   '/admin/social/templates': typeof AdminSocialTemplatesRoute
-  '/api/public/tmp-export-storage': typeof ApiPublicTmpExportStorageRoute
   '/admin/sdr/': typeof AdminSdrIndexRoute
   '/admin/social/': typeof AdminSocialIndexRoute
   '/admin/social/automacoes/$id': typeof AdminSocialAutomacoesIdRoute
@@ -394,7 +384,6 @@ export interface FileRouteTypes {
     | '/admin/social/ranking'
     | '/admin/social/respostas'
     | '/admin/social/templates'
-    | '/api/public/tmp-export-storage'
     | '/admin/sdr/'
     | '/admin/social/'
     | '/admin/social/automacoes/$id'
@@ -430,7 +419,6 @@ export interface FileRouteTypes {
     | '/admin/social/ranking'
     | '/admin/social/respostas'
     | '/admin/social/templates'
-    | '/api/public/tmp-export-storage'
     | '/admin/sdr'
     | '/admin/social'
     | '/admin/social/automacoes/$id'
@@ -470,7 +458,6 @@ export interface FileRouteTypes {
     | '/admin/social/ranking'
     | '/admin/social/respostas'
     | '/admin/social/templates'
-    | '/api/public/tmp-export-storage'
     | '/admin/sdr/'
     | '/admin/social/'
     | '/admin/social/automacoes/$id'
@@ -485,7 +472,6 @@ export interface RootRouteChildren {
   CamisasRoute: typeof CamisasRoute
   DefinirSenhaRoute: typeof DefinirSenhaRoute
   ObrigadoRoute: typeof ObrigadoRoute
-  ApiPublicTmpExportStorageRoute: typeof ApiPublicTmpExportStorageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -735,13 +721,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSocialTemplatesRouteImport
       parentRoute: typeof AdminSocialRoute
     }
-    '/api/public/tmp-export-storage': {
-      id: '/api/public/tmp-export-storage'
-      path: '/api/public/tmp-export-storage'
-      fullPath: '/api/public/tmp-export-storage'
-      preLoaderRoute: typeof ApiPublicTmpExportStorageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin/social/automacoes/': {
       id: '/admin/social/automacoes/'
       path: '/automacoes'
@@ -863,7 +842,6 @@ const rootRouteChildren: RootRouteChildren = {
   CamisasRoute: CamisasRoute,
   DefinirSenhaRoute: DefinirSenhaRoute,
   ObrigadoRoute: ObrigadoRoute,
-  ApiPublicTmpExportStorageRoute: ApiPublicTmpExportStorageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
