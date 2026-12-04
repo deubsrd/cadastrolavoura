@@ -5,7 +5,7 @@
 select cron.schedule(
   'ss-engine-tick', '* * * * *',
   $$ select net.http_post(
-       url := 'https://vmaniutkhisiktjrgswd.supabase.co/functions/v1/ss-engine',
+       url := 'https://pllynzycifblqumlwxil.supabase.co/functions/v1/ss-engine',
        headers := '{"Content-Type":"application/json","x-ss-secret":"SEU_SS_SECRET"}'::jsonb,
        body := '{"action":"tick"}'::jsonb) $$
 );
@@ -13,7 +13,7 @@ select cron.schedule(
 select cron.schedule(
   'ss-ig-token-refresh', '17 6 * * *',
   $$ select net.http_post(
-       url := 'https://vmaniutkhisiktjrgswd.supabase.co/functions/v1/ig-oauth',
+       url := 'https://pllynzycifblqumlwxil.supabase.co/functions/v1/ig-oauth',
        headers := '{"Content-Type":"application/json","x-ss-secret":"SEU_SS_SECRET"}'::jsonb,
        body := '{"action":"refresh"}'::jsonb) $$
 );
