@@ -16,6 +16,7 @@ import { Route as CadastroRouteImport } from './routes/cadastro'
 import { Route as CamisasRouteImport } from './routes/camisas'
 import { Route as DefinirSenhaRouteImport } from './routes/definir-senha'
 import { Route as ObrigadoRouteImport } from './routes/obrigado'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminCamisasRouteImport } from './routes/admin.camisas'
 import { Route as AdminDocumentosRouteImport } from './routes/admin.documentos'
@@ -80,6 +81,11 @@ const DefinirSenhaRoute = DefinirSenhaRouteImport.update({
 const ObrigadoRoute = ObrigadoRouteImport.update({
   id: '/obrigado',
   path: '/obrigado',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -242,6 +248,7 @@ export interface FileRoutesByFullPath {
   '/camisas': typeof CamisasRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/admin/camisas': typeof AdminCamisasRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/admin/duvidas': typeof AdminDuvidasRoute
@@ -279,6 +286,7 @@ export interface FileRoutesByTo {
   '/camisas': typeof CamisasRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/admin/camisas': typeof AdminCamisasRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/admin/duvidas': typeof AdminDuvidasRoute
@@ -317,6 +325,7 @@ export interface FileRoutesById {
   '/camisas': typeof CamisasRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/admin/camisas': typeof AdminCamisasRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/admin/duvidas': typeof AdminDuvidasRoute
@@ -358,6 +367,7 @@ export interface FileRouteTypes {
     | '/camisas'
     | '/definir-senha'
     | '/obrigado'
+    | '/privacidade'
     | '/admin/camisas'
     | '/admin/documentos'
     | '/admin/duvidas'
@@ -395,6 +405,7 @@ export interface FileRouteTypes {
     | '/camisas'
     | '/definir-senha'
     | '/obrigado'
+    | '/privacidade'
     | '/admin/camisas'
     | '/admin/documentos'
     | '/admin/duvidas'
@@ -432,6 +443,7 @@ export interface FileRouteTypes {
     | '/camisas'
     | '/definir-senha'
     | '/obrigado'
+    | '/privacidade'
     | '/admin/camisas'
     | '/admin/documentos'
     | '/admin/duvidas'
@@ -472,6 +484,7 @@ export interface RootRouteChildren {
   CamisasRoute: typeof CamisasRoute
   DefinirSenhaRoute: typeof DefinirSenhaRoute
   ObrigadoRoute: typeof ObrigadoRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -523,6 +536,13 @@ declare module '@tanstack/react-router' {
       path: '/obrigado'
       fullPath: '/obrigado'
       preLoaderRoute: typeof ObrigadoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -842,6 +862,7 @@ const rootRouteChildren: RootRouteChildren = {
   CamisasRoute: CamisasRoute,
   DefinirSenhaRoute: DefinirSenhaRoute,
   ObrigadoRoute: ObrigadoRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
