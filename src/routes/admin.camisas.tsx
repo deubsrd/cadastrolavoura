@@ -14,7 +14,17 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FileDown, CheckCircle2, Clock } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FileDown, CheckCircle2, Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import jsPDF from "jspdf";
 import camisaLavoura from "@/assets/camisa-lavoura.png";
 
@@ -88,6 +98,8 @@ function AdminCamisas() {
   const [rodadas, setRodadas] = useState<Rodada[]>([]);
   const [rodadaId, setRodadaId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editandoUnidade, setEditandoUnidade] = useState<string | null>(null);
+  const [editandoPedido, setEditandoPedido] = useState<Pedido | null>(null);
 
   const rodada = rodadas.find((r) => r.id === rodadaId) ?? null;
   const PRECO_UNITARIO = rodada?.preco_unitario ?? 0;
@@ -502,13 +514,18 @@ function AdminCamisas() {
                         .join("; ")}
                     </p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant={pago ? "default" : "destructive"}
-                    onClick={() => handleTogglePagoUnidade(g.unidadeId, !pago)}
-                  >
-                    {pago ? "Pago ✓" : "Não pago"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setEditandoUnidade(g.unidadeId)}>
+                      <Pencil className="mr-1 h-3 w-3" /> Editar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={pago ? "default" : "destructive"}
+                      onClick={() => handleTogglePagoUnidade(g.unidadeId, !pago)}
+                    >
+                      {pago ? "Pago ✓" : "Não pago"}
+                    </Button>
+                  </div>
                 </div>
               );
             })
@@ -584,7 +601,10 @@ function AdminCamisas() {
                           {p.pago ? "Pago ✓" : "Não pago"}
                         </Button>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Button size="sm" variant="outline" onClick={() => setEditandoPedido(p)}>
+                          <Pencil className="mr-1 h-3 w-3" /> Editar
+                        </Button>{" "}
                         {p.status !== "atendido" && (
                           <Button
                             size="sm"
@@ -603,6 +623,405 @@ function AdminCamisas() {
           )}
         </CardContent>
       </Card>
+
+      <EditarPublicoDialog
+        grupo={publicosPorUnidade.find((g) => g.unidadeId === editandoUnidade) ?? null}
+        rodadaId={rodadaId}
+        tamanhosIndisponiveis={rodada?.tamanhos_indisponiveis ?? []}
+        onClose={() => setEditandoUnidade(null)}
+        onSaved={() => {
+          setEditandoUnidade(null);
+          load();
+        }}
+      />
+      <EditarPedidoDialog
+        pedido={editandoPedido}
+        tamanhosIndisponiveis={rodada?.tamanhos_indisponiveis ?? []}
+        onClose={() => setEditandoPedido(null)}
+        onSaved={() => {
+          setEditandoPedido(null);
+          load();
+        }}
+      />
     </div>
+  );
+}
+
+type LinhaPublica = {
+  key: string;
+  id: string | null;
+  nome: string;
+  genero: string;
+  tamanho: string;
+};
+
+function SeletorGenero({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="w-[120px]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {GENEROS.map((g) => (
+          <SelectItem key={g.value} value={g.value}>
+            {g.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function SeletorTamanho({
+  value,
+  onChange,
+  indisponiveis,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  indisponiveis: string[];
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="w-[90px]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {TAMANHOS.map((t) => (
+          <SelectItem key={t} value={t} disabled={indisponiveis.includes(t) && t !== value}>
+            {t}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function EditarPublicoDialog({
+  grupo,
+  rodadaId,
+  tamanhosIndisponiveis,
+  onClose,
+  onSaved,
+}: {
+  grupo: { unidadeId: string; label: string; itens: PedidoPublico[] } | null;
+  rodadaId: string | null;
+  tamanhosIndisponiveis: string[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [linhas, setLinhas] = useState<LinhaPublica[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!grupo) return;
+    setLinhas(
+      grupo.itens.map((i) => ({
+        key: i.id,
+        id: i.id,
+        nome: i.nome,
+        genero: i.genero,
+        tamanho: i.tamanho,
+      })),
+    );
+  }, [grupo]);
+
+  const update = (key: string, patch: Partial<LinhaPublica>) =>
+    setLinhas((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+
+  async function salvar() {
+    if (!grupo || !rodadaId) return;
+    if (linhas.some((l) => l.nome.trim().length < 2)) {
+      toast.error("Cada camisa precisa de um nome com pelo menos 2 letras.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const originais = new Map(grupo.itens.map((i) => [i.id, i]));
+      const mantidos = new Set(linhas.filter((l) => l.id).map((l) => l.id as string));
+      const removidos = grupo.itens.filter((i) => !mantidos.has(i.id)).map((i) => i.id);
+
+      if (removidos.length > 0) {
+        const { error } = await supabase
+          .from("camisa_pedidos_publicos")
+          .delete()
+          .in("id", removidos);
+        if (error) throw error;
+      }
+
+      for (const l of linhas) {
+        if (!l.id) continue;
+        const o = originais.get(l.id);
+        if (!o) continue;
+        if (o.nome === l.nome.trim() && o.genero === l.genero && o.tamanho === l.tamanho) continue;
+        const { error } = await supabase
+          .from("camisa_pedidos_publicos")
+          .update({ nome: l.nome.trim(), genero: l.genero, tamanho: l.tamanho })
+          .eq("id", l.id);
+        if (error) throw error;
+      }
+
+      const novas = linhas.filter((l) => !l.id);
+      if (novas.length > 0) {
+        const { data: ref } = await supabase
+          .from("camisa_pedidos_publicos")
+          .select("lote_id")
+          .eq("rodada_id", rodadaId)
+          .eq("unidade_id", grupo.unidadeId)
+          .limit(1)
+          .maybeSingle();
+        const loteId = (ref as { lote_id?: string } | null)?.lote_id ?? crypto.randomUUID();
+        const pagoAtual = grupo.itens.length > 0 && grupo.itens.every((i) => i.pago);
+        const { error } = await supabase.from("camisa_pedidos_publicos").insert(
+          novas.map((l) => ({
+            rodada_id: rodadaId,
+            unidade_id: grupo.unidadeId,
+            lote_id: loteId,
+            nome: l.nome.trim(),
+            genero: l.genero,
+            tamanho: l.tamanho,
+            pago: pagoAtual,
+            pago_em: pagoAtual ? new Date().toISOString() : null,
+          })),
+        );
+        if (error) throw error;
+      }
+      toast.success("Pedido atualizado.");
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={!!grupo} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Editar pedido — Unidade {grupo?.label}</DialogTitle>
+          <DialogDescription>
+            Corrija nome, gênero ou tamanho, remova ou adicione camisas.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+          {linhas.map((l) => (
+            <div key={l.key} className="flex flex-wrap items-center gap-2">
+              <Input
+                className="min-w-[160px] flex-1"
+                value={l.nome}
+                maxLength={80}
+                onChange={(e) => update(l.key, { nome: e.target.value })}
+                placeholder="Nome de quem vai usar"
+              />
+              <SeletorGenero value={l.genero} onChange={(v) => update(l.key, { genero: v })} />
+              <SeletorTamanho
+                value={l.tamanho}
+                indisponiveis={tamanhosIndisponiveis}
+                onChange={(v) => update(l.key, { tamanho: v })}
+              />
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Remover camisa"
+                onClick={() => setLinhas((prev) => prev.filter((x) => x.key !== l.key))}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+          {linhas.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Todas as camisas foram removidas. Ao salvar, este pedido some da lista.
+            </p>
+          )}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() =>
+            setLinhas((prev) => [
+              ...prev,
+              { key: crypto.randomUUID(), id: null, nome: "", genero: "feminino", tamanho: "M" },
+            ])
+          }
+        >
+          <Plus className="mr-1 h-3 w-3" /> Adicionar camisa
+        </Button>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button onClick={salvar} disabled={saving}>
+            {saving ? "Salvando..." : "Salvar alterações"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type LinhaItem = { key: string; id: string | null; genero: string; tamanho: string; quantidade: number };
+
+function EditarPedidoDialog({
+  pedido,
+  tamanhosIndisponiveis,
+  onClose,
+  onSaved,
+}: {
+  pedido: Pedido | null;
+  tamanhosIndisponiveis: string[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [linhas, setLinhas] = useState<LinhaItem[]>([]);
+  const [originais, setOriginais] = useState<LinhaItem[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!pedido) return;
+    let cancelado = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from("camisa_pedido_itens")
+        .select("id, tamanho, quantidade, genero")
+        .eq("pedido_id", pedido.id);
+      if (cancelado) return;
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      const l = ((data ?? []) as unknown as {
+        id: string;
+        tamanho: string;
+        quantidade: number;
+        genero: string;
+      }[]).map((i) => ({ key: i.id, id: i.id, genero: i.genero, tamanho: i.tamanho, quantidade: i.quantidade }));
+      setLinhas(l);
+      setOriginais(l);
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [pedido]);
+
+  const update = (key: string, patch: Partial<LinhaItem>) =>
+    setLinhas((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+
+  async function salvar() {
+    if (!pedido) return;
+    if (linhas.length === 0) {
+      toast.error("O pedido precisa ter ao menos um item.");
+      return;
+    }
+    if (linhas.some((l) => !Number.isInteger(l.quantidade) || l.quantidade < 1)) {
+      toast.error("A quantidade precisa ser 1 ou mais.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const mantidos = new Set(linhas.filter((l) => l.id).map((l) => l.id as string));
+      const removidos = originais.filter((o) => o.id && !mantidos.has(o.id)).map((o) => o.id as string);
+      if (removidos.length > 0) {
+        const { error } = await supabase.from("camisa_pedido_itens").delete().in("id", removidos);
+        if (error) throw error;
+      }
+      for (const l of linhas) {
+        if (!l.id) continue;
+        const o = originais.find((x) => x.id === l.id);
+        if (o && o.genero === l.genero && o.tamanho === l.tamanho && o.quantidade === l.quantidade) continue;
+        const { error } = await supabase
+          .from("camisa_pedido_itens")
+          .update({ genero: l.genero, tamanho: l.tamanho, quantidade: l.quantidade })
+          .eq("id", l.id);
+        if (error) throw error;
+      }
+      const novas = linhas.filter((l) => !l.id);
+      if (novas.length > 0) {
+        const { error } = await supabase.from("camisa_pedido_itens").insert(
+          novas.map((l) => ({
+            pedido_id: pedido.id,
+            genero: l.genero,
+            tamanho: l.tamanho,
+            quantidade: l.quantidade,
+          })),
+        );
+        if (error) throw error;
+      }
+      toast.success("Pedido atualizado.");
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const titulo = pedido?.unidades
+    ? `${pedido.unidades.numero}${pedido.unidades.nome ? " — " + pedido.unidades.nome : ""}`
+    : "";
+
+  return (
+    <Dialog open={!!pedido} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Editar pedido — Unidade {titulo}</DialogTitle>
+          <DialogDescription>
+            Pedido de {pedido?.socios?.nome_completo ?? "sócio"}. Altere gênero, tamanho e
+            quantidade, ou remova itens.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+          {linhas.map((l) => (
+            <div key={l.key} className="flex flex-wrap items-center gap-2">
+              <Input
+                type="number"
+                min={1}
+                className="w-[80px]"
+                value={Number.isNaN(l.quantidade) ? "" : l.quantidade}
+                onChange={(e) => update(l.key, { quantidade: parseInt(e.target.value, 10) })}
+              />
+              <span className="text-sm text-muted-foreground">×</span>
+              <SeletorTamanho
+                value={l.tamanho}
+                indisponiveis={tamanhosIndisponiveis}
+                onChange={(v) => update(l.key, { tamanho: v })}
+              />
+              <SeletorGenero value={l.genero} onChange={(v) => update(l.key, { genero: v })} />
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Remover item"
+                onClick={() => setLinhas((prev) => prev.filter((x) => x.key !== l.key))}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() =>
+            setLinhas((prev) => [
+              ...prev,
+              { key: crypto.randomUUID(), id: null, genero: "feminino", tamanho: "M", quantidade: 1 },
+            ])
+          }
+        >
+          <Plus className="mr-1 h-3 w-3" /> Adicionar item
+        </Button>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button onClick={salvar} disabled={saving}>
+            {saving ? "Salvando..." : "Salvar alterações"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
