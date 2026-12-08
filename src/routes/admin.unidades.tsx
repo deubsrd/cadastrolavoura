@@ -17,7 +17,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isTransientDbError, withDbRetry } from "@/lib/db-retry";
-import { Plus, Trash2, Users, FileText, Pencil } from "lucide-react";
+import { Plus, Trash2, Users, FileText, Pencil, ArrowRightLeft } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -39,11 +40,18 @@ type Unidade = {
   numero: string;
   nome: string | null;
   ativo: boolean;
+  fase: string;
   created_at: string;
   endereco: string | null;
   cnpj: string | null;
   link_projeto_3d: string | null;
 };
+const FASES = [
+  { value: "implantacao", label: "Em implantação" },
+  { value: "obra", label: "Em obra" },
+  { value: "ativa", label: "Ativa" },
+];
+
 type SocioBrief = {
   id: string;
   nome_completo: string;
@@ -65,6 +73,44 @@ function AdminUnidades() {
   const [editing, setEditing] = useState<Unidade | null>(null);
   const [editForm, setEditForm] = useState({ numero: "", nome: "", endereco: "", cnpj: "", link_projeto_3d: "" });
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const [transferindo, setTransferindo] = useState<SocioBrief | null>(null);
+  const [destinoId, setDestinoId] = useState("");
+  const [savingTransfer, setSavingTransfer] = useState(false);
+
+  const mudarFase = async (u: Unidade, fase: string) => {
+    const { error } = await withDbRetry(() =>
+      supabase.from("unidades").update({ fase }).eq("id", u.id),
+    );
+    if (error)
+      return toast.error(
+        isTransientDbError(error) ? "Conexão instável. Tente novamente." : error.message,
+      );
+    setRows((prev) => prev.map((r) => (r.id === u.id ? { ...r, fase } : r)));
+    toast.success("Fase atualizada.");
+  };
+
+  const transferir = async () => {
+    if (!transferindo || !selected || !destinoId || savingTransfer) return;
+    const destino = rows.find((r) => r.id === destinoId);
+    if (!destino) return;
+    setSavingTransfer(true);
+    const { error } = await withDbRetry(() =>
+      supabase
+        .from("socios")
+        .update({ unidade_id: destino.id, numero_unidade: destino.numero })
+        .eq("id", transferindo.id),
+    );
+    setSavingTransfer(false);
+    if (error)
+      return toast.error(
+        isTransientDbError(error) ? "Conexão instável. Tente novamente." : error.message,
+      );
+    setSocios((prev) => prev.filter((x) => x.id !== transferindo.id));
+    toast.success(`${transferindo.nome_completo} transferido para a unidade ${destino.numero}.`);
+    setTransferindo(null);
+    setDestinoId("");
+  };
 
   const openEdit = (u: Unidade) => {
     setEditing(u);
@@ -254,7 +300,7 @@ function AdminUnidades() {
                 <TableRow>
                   <TableHead>Número</TableHead>
                   <TableHead>Nome</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>Fase</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
@@ -280,9 +326,21 @@ function AdminUnidades() {
                       </button>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={u.ativo ? "default" : "secondary"}>
-                        {u.ativo ? "Ativa" : "Inativa"}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Select value={u.fase} onValueChange={(v) => mudarFase(u, v)}>
+                          <SelectTrigger className="h-8 w-[150px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {FASES.map((f) => (
+                              <SelectItem key={f.value} value={f.value}>
+                                {f.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {!u.ativo && <Badge variant="secondary">Cadastro fechado</Badge>}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -305,7 +363,7 @@ function AdminUnidades() {
                         <Pencil className="h-4 w-4" />
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => toggle(u)}>
-                        {u.ativo ? "Desativar" : "Ativar"}
+                        {u.ativo ? "Fechar cadastro" : "Abrir cadastro"}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => remove(u.id)} title="Excluir">
                         <Trash2 className="h-4 w-4" />
@@ -349,6 +407,7 @@ function AdminUnidades() {
                       <TableHead>Email</TableHead>
                       <TableHead>Telefone</TableHead>
                       <TableHead>CPF</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -363,6 +422,18 @@ function AdminUnidades() {
                         <TableCell>{s.email}</TableCell>
                         <TableCell>{s.telefone}</TableCell>
                         <TableCell>{s.cpf}</TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setTransferindo(s);
+                              setDestinoId("");
+                            }}
+                          >
+                            <ArrowRightLeft className="mr-1 h-3 w-3" /> Transferir
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -373,6 +444,41 @@ function AdminUnidades() {
               {selected && <UnidadeDocumentos unidadeId={selected.id} />}
             </TabsContent>
           </Tabs>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!transferindo} onOpenChange={(o) => !o && setTransferindo(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Transferir franqueado</DialogTitle>
+            <DialogDescription>
+              {transferindo?.nome_completo} sai da unidade {selected?.numero} e passa a pertencer à
+              unidade escolhida. O acesso dele ao app muda para a nova unidade.
+            </DialogDescription>
+          </DialogHeader>
+          <Select value={destinoId} onValueChange={setDestinoId}>
+            <SelectTrigger>
+              <SelectValue placeholder="Escolha a unidade de destino" />
+            </SelectTrigger>
+            <SelectContent>
+              {rows
+                .filter((r) => r.id !== selected?.id)
+                .map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.numero}
+                    {r.nome ? ` — ${r.nome}` : ""}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setTransferindo(null)} disabled={savingTransfer}>
+              Cancelar
+            </Button>
+            <Button onClick={transferir} disabled={!destinoId || savingTransfer}>
+              {savingTransfer ? "Transferindo..." : "Transferir"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

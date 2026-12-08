@@ -1969,6 +1969,7 @@ export type Database = {
           endereco: string | null
           id: string
           link_projeto_3d: string | null
+          fase: string
           nome: string | null
           numero: string
           updated_at: string
@@ -1981,6 +1982,7 @@ export type Database = {
           endereco?: string | null
           id?: string
           link_projeto_3d?: string | null
+          fase?: string
           nome?: string | null
           numero: string
           updated_at?: string
@@ -1992,6 +1994,7 @@ export type Database = {
           endereco?: string | null
           id?: string
           link_projeto_3d?: string | null
+          fase?: string
           nome?: string | null
           numero?: string
           updated_at?: string
