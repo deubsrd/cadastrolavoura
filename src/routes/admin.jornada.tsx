@@ -17,6 +17,8 @@ import {
   ExternalLink,
   GripVertical,
   Link2,
+  ListTodo,
+  StickyNote,
   Plus,
   Presentation,
   Search,
@@ -43,6 +45,9 @@ import {
   type UnidadeJornada,
 } from "@/lib/jornada";
 import { DeliveryToggle } from "@/components/unidade/DeliveryToggle";
+import { NotasUnidade } from "@/components/jornada/NotasUnidade";
+import { TarefasUnidade } from "@/components/jornada/TarefasUnidade";
+import { AgendaUnificada } from "@/components/jornada/AgendaUnificada";
 import { gerarApresentacaoHTML, type ApresentacaoData } from "@/lib/gerar-apresentacao-quinzenal";
 
 export const Route = createFileRoute("/admin/jornada")({
@@ -58,6 +63,7 @@ function AdminJornada() {
   const [unidades, setUnidades] = useState<UnidadeJornada[]>([]);
   const [progresso, setProgresso] = useState<ProgressoMissao[]>([]);
   const [donos, setDonos] = useState<Record<string, string>>({});
+  const [contadores, setContadores] = useState<Record<string, { tarefas: number; atrasadas: number; notas: number }>>({});
   const [loading, setLoading] = useState(true);
   const [aberta, setAberta] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -73,6 +79,7 @@ function AdminJornada() {
         supabase.from("jornada_progresso").select("unidade_id, subitem_id, concluido, concluido_em, origem"),
         supabase.from("socios").select("unidade_id, nome_completo, tipo"),
       ]);
+      carregarContadores();
       if (un.error) throw un.error;
       if (pr.error) throw pr.error;
       setEtapas(etapas);
@@ -95,6 +102,22 @@ function AdminJornada() {
   useEffect(() => {
     carregar();
   }, [carregar]);
+
+  const carregarContadores = useCallback(async () => {
+    const [t, n] = await Promise.all([
+      supabase.from("unidade_tarefas" as never).select("unidade_id, vence_em").is("concluida_em", null),
+      supabase.from("unidade_notas" as never).select("unidade_id"),
+    ]);
+    const c: Record<string, { tarefas: number; atrasadas: number; notas: number }> = {};
+    const item = (id: string) => (c[id] ??= { tarefas: 0, atrasadas: 0, notas: 0 });
+    const agora = Date.now();
+    for (const x of (t.data as { unidade_id: string; vence_em: string }[] | null) ?? []) {
+      item(x.unidade_id).tarefas++;
+      if (new Date(x.vence_em).getTime() < agora) item(x.unidade_id).atrasadas++;
+    }
+    for (const x of (n.data as { unidade_id: string }[] | null) ?? []) item(x.unidade_id).notas++;
+    setContadores(c);
+  }, []);
 
   const recarregarUnidade = async (id: string) => {
     const [{ data: u }, { data: p }] = await Promise.all([
@@ -180,6 +203,7 @@ function AdminJornada() {
       <Tabs defaultValue="quadro">
         <TabsList>
           <TabsTrigger value="quadro">Quadro</TabsTrigger>
+          <TabsTrigger value="agenda">Agenda</TabsTrigger>
           <TabsTrigger value="missoes">Etapas e missões</TabsTrigger>
         </TabsList>
 
@@ -239,6 +263,7 @@ function AdminJornada() {
                             key={u.id}
                             u={u}
                             dono={donos[u.id]}
+                            contador={contadores[u.id]}
                             etapas={etapas}
                             missoes={missoesDaEtapa(missoes, etapas, u.etapa_atual)}
                             feito={feito}
@@ -270,6 +295,10 @@ function AdminJornada() {
           )}
         </TabsContent>
 
+        <TabsContent value="agenda">
+          <AgendaUnificada onAbrirUnidade={setAberta} />
+        </TabsContent>
+
         <TabsContent value="missoes">
           <ConfigMissoes etapas={etapas} missoes={missoes} onMudou={carregar} />
         </TabsContent>
@@ -286,6 +315,7 @@ function AdminJornada() {
               progresso={progresso.filter((p) => p.unidade_id === unidadeAberta.id)}
               onMover={(para) => mover(unidadeAberta.id, para)}
               onMudou={() => recarregarUnidade(unidadeAberta.id)}
+              onMudouAgenda={carregarContadores}
             />
           )}
         </SheetContent>
@@ -310,6 +340,7 @@ function Kpi({ rotulo, valor, sub, icone, alerta }: { rotulo: string; valor: str
 function CardUnidade({
   u,
   dono,
+  contador,
   etapas,
   missoes,
   feito,
@@ -321,6 +352,7 @@ function CardUnidade({
 }: {
   u: UnidadeJornada;
   dono?: string;
+  contador?: { tarefas: number; atrasadas: number; notas: number };
   etapas: Etapa[];
   missoes: Missao[];
   feito: (u: string, m: string) => boolean;
@@ -365,7 +397,21 @@ function CardUnidade({
         <span className={cn("font-bold", p.etapaAtrasada ? "text-destructive" : "text-muted-foreground")}>
           {ok}/{obrig.length} · {p.diasNaEtapa}/{p.prazoEtapa} dias
         </span>
-        {u.delivery_ativo && <Truck className="h-3.5 w-3.5 text-muted-foreground" aria-label="Delivery ligado" />}
+        <span className="flex items-center gap-2 text-muted-foreground">
+          {!!contador?.tarefas && (
+            <span className={cn("flex items-center gap-0.5 font-bold", contador.atrasadas > 0 && "text-destructive")} title={`${contador.tarefas} tarefas abertas`}>
+              <ListTodo className="h-3.5 w-3.5" />
+              {contador.tarefas}
+            </span>
+          )}
+          {!!contador?.notas && (
+            <span className="flex items-center gap-0.5 font-bold" title={`${contador.notas} anotações`}>
+              <StickyNote className="h-3.5 w-3.5" />
+              {contador.notas}
+            </span>
+          )}
+          {u.delivery_ativo && <Truck className="h-3.5 w-3.5" aria-label="Delivery ligado" />}
+        </span>
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px]">
         <span className="text-muted-foreground">{p.inaugurada ? "Inaugurada" : "Inauguração"}</span>
@@ -386,6 +432,7 @@ function DetalheUnidade({
   progresso,
   onMover,
   onMudou,
+  onMudouAgenda,
 }: {
   u: UnidadeJornada;
   dono?: string;
@@ -394,6 +441,7 @@ function DetalheUnidade({
   progresso: ProgressoMissao[];
   onMover: (para: number) => void;
   onMudou: () => void;
+  onMudouAgenda: () => void;
 }) {
   const [salvando, setSalvando] = useState<string | null>(null);
   const [movs, setMovs] = useState<Movimento[]>([]);
@@ -532,6 +580,23 @@ function DetalheUnidade({
 
       <DeliveryToggle unidadeId={u.id} compacto />
 
+      <Tabs defaultValue="missoes">
+        <TabsList className="w-full">
+          <TabsTrigger value="missoes" className="flex-1">Missões</TabsTrigger>
+          <TabsTrigger value="notas" className="flex-1">
+            <StickyNote className="mr-1.5 h-3.5 w-3.5" /> Anotações
+          </TabsTrigger>
+          <TabsTrigger value="tarefas" className="flex-1">
+            <ListTodo className="mr-1.5 h-3.5 w-3.5" /> Tarefas
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="notas" className="mt-3">
+          <NotasUnidade unidadeId={u.id} onMudou={onMudouAgenda} />
+        </TabsContent>
+        <TabsContent value="tarefas" className="mt-3">
+          <TarefasUnidade unidadeId={u.id} onMudou={onMudouAgenda} />
+        </TabsContent>
+        <TabsContent value="missoes" className="mt-3 space-y-5">
       <div className="space-y-3">
         {etapas
           .filter((e) => e.numero <= 7)
@@ -602,6 +667,9 @@ function DetalheUnidade({
           </ul>
         </div>
       )}
+
+        </TabsContent>
+      </Tabs>
 
       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <Zap className="h-3 w-3" /> Missões com raio são concluídas pelo próprio sistema. <ExternalLink className="h-3 w-3" />
