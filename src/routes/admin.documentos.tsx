@@ -466,7 +466,7 @@ function AdminDocumentos() {
         <p className="text-sm text-muted-foreground">Gere documentos contratuais com dados do sistema, revisados pelo Claude.</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
         {/* Pré-contrato */}
         <Card className="border-border/50">
           <CardHeader className="pb-3">
@@ -532,7 +532,7 @@ function AdminDocumentos() {
 
             <div className="space-y-1.5">
               <Label>Taxa Inicial de Franquia</Label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant={taxaTipo === "padrao" ? "default" : "outline"}
@@ -652,7 +652,7 @@ function AdminDocumentos() {
 
             <div className="space-y-1.5">
               <Label>Esta é a 1ª unidade deste franqueado ou uma unidade adicional?</Label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button type="button" variant={primeiraUnidade ? "default" : "outline"} className="flex-1" onClick={() => setPrimeiraUnidade(true)}>
                   1ª unidade
                 </Button>
@@ -724,7 +724,7 @@ function AdminDocumentos() {
 
             <div className="space-y-1.5">
               <Label>Taxa Inicial de Franquia</Label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button type="button" variant={contratoTaxaTipo === "padrao" ? "default" : "outline"} className="flex-1" onClick={() => setContratoTaxaTipo("padrao")}>
                   Padrão (R$ 25.900,00)
                 </Button>
@@ -857,7 +857,7 @@ function AdminDocumentos() {
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
               <Label>Origem</Label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant={origemKey === "guarulhos" ? "default" : "outline"}
