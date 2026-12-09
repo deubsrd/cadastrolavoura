@@ -37,6 +37,18 @@ RETURNS TEXT LANGUAGE sql IMMUTABLE AS $$
          || '-' || lpad(coalesce(nullif(regexp_replace(coalesce(_numero, ''), '\D', '', 'g'), ''), '0'), 3, '0');
 $$;
 
+-- Bairro, cidade e UF a partir do nome atual
+--   "Lavoura Liberdade - Boa Vista/RR" → bairro Liberdade, Boa Vista, RR
+--   "Lavoura RN - Nova Parnamirim"     → bairro Nova Parnamirim
+--   "Lavoura Tijucas"                  → bairro Tijucas
+UPDATE public.unidades SET
+  bairro = coalesce(bairro, trim(CASE
+    WHEN nome ~ ' - ' AND split_part(nome, ' - ', 2) !~ '/' THEN split_part(nome, ' - ', 2)
+    ELSE regexp_replace(split_part(nome, ' - ', 1), '^(lavoura|lavanderia)\s+(lavoura\s+)?', '', 'i') END)),
+  cidade = coalesce(cidade, CASE WHEN split_part(nome, ' - ', 2) ~ '/' THEN trim(split_part(split_part(nome, ' - ', 2), '/', 1)) END),
+  uf = coalesce(uf, CASE WHEN split_part(nome, ' - ', 2) ~ '/' THEN upper(trim(split_part(split_part(nome, ' - ', 2), '/', 2))) END)
+WHERE codigo IS NULL AND nome IS NOT NULL;
+
 -- Preenche o código das unidades que já existem
 UPDATE public.unidades u
 SET codigo = coalesce(public.unidade_codigo_base(u.nome, u.bairro, u.numero), 'unidade-' || lpad(regexp_replace(u.numero, '\D', '', 'g'), 3, '0'))
