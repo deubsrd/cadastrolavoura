@@ -39,7 +39,9 @@ export function ResumoUnidade({ unidadeId }: { unidadeId: string }) {
         <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest opacity-80">
           <CalendarClock className="h-3.5 w-3.5" /> {u.etapa_atual >= ETAPA_FORA ? "Em operação" : p.inaugurada ? "Inaugurada" : "Inauguração prevista"}
         </p>
-        <p className="mt-1 text-2xl font-black">{formatarData(p.data, { day: "2-digit", month: "short", year: "numeric" })}</p>
+        <p className="mt-1 text-2xl font-black">
+          {p.data ? formatarData(p.data, { day: "2-digit", month: "short", year: "numeric" }) : "Unidade ativa"}
+        </p>
         <p className="mt-1 flex items-center gap-1 text-sm font-bold opacity-90">
           {u.etapa_atual < ETAPA_FORA ? `Etapa ${u.etapa_atual}: ${etapa?.nome ?? ""}` : "Jornada concluída"}
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
