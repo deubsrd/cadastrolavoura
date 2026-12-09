@@ -51,6 +51,8 @@ import { AgendaUnificada } from "@/components/jornada/AgendaUnificada";
 import { gerarApresentacaoHTML, type ApresentacaoData } from "@/lib/gerar-apresentacao-quinzenal";
 
 export const Route = createFileRoute("/admin/jornada")({
+  // ?unidade=<id> abre o painel da unidade (usado pela Agenda)
+  validateSearch: (s: Record<string, unknown>): { unidade?: string } => (typeof s.unidade === "string" ? { unidade: s.unidade } : {}),
   head: () => ({ meta: [{ title: "Jornada do franqueado — Lavoura" }] }),
   component: AdminJornada,
 });
@@ -65,7 +67,8 @@ function AdminJornada() {
   const [donos, setDonos] = useState<Record<string, string>>({});
   const [contadores, setContadores] = useState<Record<string, { tarefas: number; atrasadas: number; notas: number }>>({});
   const [loading, setLoading] = useState(true);
-  const [aberta, setAberta] = useState<string | null>(null);
+  const { unidade: unidadeDoLink } = Route.useSearch();
+  const [aberta, setAberta] = useState<string | null>(unidadeDoLink ?? null);
   const [busca, setBusca] = useState("");
   const [soAtrasadas, setSoAtrasadas] = useState(false);
   const [arrastando, setArrastando] = useState<string | null>(null);

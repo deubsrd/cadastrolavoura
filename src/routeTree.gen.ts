@@ -18,6 +18,7 @@ import { Route as DefinirSenhaRouteImport } from './routes/definir-senha'
 import { Route as ObrigadoRouteImport } from './routes/obrigado'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAgendaRouteImport } from './routes/admin.agenda'
 import { Route as AdminCamisasRouteImport } from './routes/admin.camisas'
 import { Route as AdminDocumentosRouteImport } from './routes/admin.documentos'
 import { Route as AdminDuvidasRouteImport } from './routes/admin.duvidas'
@@ -92,6 +93,11 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAgendaRoute = AdminAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminCamisasRoute = AdminCamisasRouteImport.update({
@@ -255,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/admin/agenda': typeof AdminAgendaRoute
   '/admin/camisas': typeof AdminCamisasRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/admin/duvidas': typeof AdminDuvidasRoute
@@ -294,6 +301,7 @@ export interface FileRoutesByTo {
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/admin/agenda': typeof AdminAgendaRoute
   '/admin/camisas': typeof AdminCamisasRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/admin/duvidas': typeof AdminDuvidasRoute
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/definir-senha': typeof DefinirSenhaRoute
   '/obrigado': typeof ObrigadoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/admin/agenda': typeof AdminAgendaRoute
   '/admin/camisas': typeof AdminCamisasRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/admin/duvidas': typeof AdminDuvidasRoute
@@ -377,6 +386,7 @@ export interface FileRouteTypes {
     | '/definir-senha'
     | '/obrigado'
     | '/privacidade'
+    | '/admin/agenda'
     | '/admin/camisas'
     | '/admin/documentos'
     | '/admin/duvidas'
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/definir-senha'
     | '/obrigado'
     | '/privacidade'
+    | '/admin/agenda'
     | '/admin/camisas'
     | '/admin/documentos'
     | '/admin/duvidas'
@@ -455,6 +466,7 @@ export interface FileRouteTypes {
     | '/definir-senha'
     | '/obrigado'
     | '/privacidade'
+    | '/admin/agenda'
     | '/admin/camisas'
     | '/admin/documentos'
     | '/admin/duvidas'
@@ -563,6 +575,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/agenda': {
+      id: '/admin/agenda'
+      path: '/agenda'
+      fullPath: '/admin/agenda'
+      preLoaderRoute: typeof AdminAgendaRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/camisas': {
@@ -827,6 +846,7 @@ const AdminSocialRouteWithChildren = AdminSocialRoute._addFileChildren(
 )
 
 interface AdminRouteChildren {
+  AdminAgendaRoute: typeof AdminAgendaRoute
   AdminCamisasRoute: typeof AdminCamisasRoute
   AdminDocumentosRoute: typeof AdminDocumentosRoute
   AdminDuvidasRoute: typeof AdminDuvidasRoute
@@ -839,6 +859,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAgendaRoute: AdminAgendaRoute,
   AdminCamisasRoute: AdminCamisasRoute,
   AdminDocumentosRoute: AdminDocumentosRoute,
   AdminDuvidasRoute: AdminDuvidasRoute,
