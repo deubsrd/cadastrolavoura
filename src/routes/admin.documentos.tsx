@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { FileText, Download, Truck } from "lucide-react";
+import { FileText, Download, Truck, Search, ChevronDown } from "lucide-react";
 import jsPDF from "jspdf";
 
 export const Route = createFileRoute("/admin/documentos")({
@@ -53,6 +53,9 @@ type UnidadeInfo = {
 function AdminDocumentos() {
   const [socios, setSocios] = useState<Socio[]>([]);
   const [socioId, setSocioId] = useState("");
+  // Só o documento escolhido abre; os outros ficam minimizados
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [busca, setBusca] = useState("");
   const [socio, setSocio] = useState<Socio | null>(null);
   const [gerando, setGerando] = useState(false);
 
@@ -459,15 +462,17 @@ function AdminDocumentos() {
     setGerandoCotacao(false);
   };
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Documentos</h1>
-        <p className="text-sm text-muted-foreground">Gere documentos contratuais com dados do sistema, revisados pelo Claude.</p>
-      </div>
+  const DOCS = [
+    { id: "pre", titulo: "Pré-contrato de franquia", descricao: "Anexo V da COF, com os dados do candidato", icone: FileText, termos: "pre contrato precontrato cof anexo v candidato" },
+    { id: "contrato", titulo: "Contrato de franquia", descricao: "Contrato definitivo com a empresa franqueada", icone: FileText, termos: "contrato definitivo cnpj franqueada" },
+    { id: "anexos", titulo: "Anexos do contrato", descricao: "Mix de produtos, fornecedores e área territorial", icone: FileText, termos: "anexos mix produtos fornecedores homologados area territorial" },
+    { id: "frete", titulo: "Cotação de frete", descricao: "Conjuntos LG Giant C saindo de Guarulhos ou Cabedelo", icone: Truck, termos: "cotacao frete transporte maquinas lg guarulhos cabedelo" },
+  ];
+  const normalizar = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const filtrados = DOCS.filter((d) => !busca.trim() || normalizar(`${d.titulo} ${d.descricao} ${d.termos}`).includes(normalizar(busca.trim())));
 
-      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
-        {/* Pré-contrato */}
+  const cards: Record<string, React.ReactNode> = {
+    pre: (
         <Card className="border-border/50">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
@@ -610,8 +615,8 @@ function AdminDocumentos() {
             </Button>
           </CardContent>
         </Card>
-
-        {/* Contrato de franquia */}
+    ),
+    contrato: (
         <Card className="border-border/50">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
@@ -782,8 +787,8 @@ function AdminDocumentos() {
             </Button>
           </CardContent>
         </Card>
-
-        {/* Anexos do Contrato */}
+    ),
+    anexos: (
         <Card className="border-border/50">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
@@ -839,8 +844,8 @@ function AdminDocumentos() {
             </Button>
           </CardContent>
         </Card>
-
-        {/* Cotação de frete */}
+    ),
+    frete: (
         <Card className="border-border/50">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
@@ -958,7 +963,61 @@ function AdminDocumentos() {
             </Button>
           </CardContent>
         </Card>
+    ),
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Documentos</h1>
+        <p className="text-sm text-muted-foreground">Gere documentos contratuais com dados do sistema, revisados pelo Claude.</p>
       </div>
+
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && filtrados.length > 0) setAberto(filtrados[0].id);
+          }}
+          placeholder="Buscar documento: contrato, frete, anexos..."
+          className="pl-9"
+          aria-label="Buscar documento"
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {filtrados.map((d) => {
+          const Icone = d.icone;
+          const ativo = aberto === d.id;
+          return (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => setAberto(ativo ? null : d.id)}
+              aria-expanded={ativo}
+              className={`lv-hover flex items-start gap-3 rounded-2xl border bg-card p-4 text-left ${ativo ? "border-accent ring-2 ring-accent/20" : "border-border/60"}`}
+            >
+              <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${ativo ? "bg-accent text-accent-foreground" : "bg-muted text-primary"}`}>
+                <Icone className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-black text-foreground">{d.titulo}</span>
+                <span className="block text-xs text-muted-foreground">{d.descricao}</span>
+              </span>
+              <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform ${ativo ? "rotate-180" : ""}`} />
+            </button>
+          );
+        })}
+        {filtrados.length === 0 && <p className="text-sm text-muted-foreground">Nenhum documento encontrado para "{busca}".</p>}
+      </div>
+
+      {aberto && (
+        <div key={aberto} className="lv-rise mx-auto max-w-3xl">
+          {cards[aberto]}
+        </div>
+      )}
     </div>
   );
 }
