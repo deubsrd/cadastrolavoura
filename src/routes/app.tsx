@@ -1,9 +1,8 @@
-import { createFileRoute, Link, Outlet, useNavigate, useLocation } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Building2, Wallet, LifeBuoy, HardHat, TrendingUp, LogOut, Megaphone, Shirt } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import lavouraLogo from "@/assets/lavoura-logo.png";
+import { Building2, Wallet, LifeBuoy, HardHat, TrendingUp, Megaphone, Shirt } from "lucide-react";
+import { Shell, type NavGrupo } from "@/components/layout/Shell";
 import { useFranqueado, FranqueadoProvider } from "@/hooks/use-franqueado";
 import { useSocioAppState } from "@/hooks/use-socio-app-state";
 import { GuidedTour } from "@/components/onboarding/GuidedTour";
@@ -65,8 +64,8 @@ function AppLayout() {
 
   if (status !== "ready") {
     return (
-      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-        Carregando...
+      <div className="lv-carregando flex min-h-screen items-center justify-center">
+        <span className="lv-loader" aria-label="Carregando" />
       </div>
     );
   }
@@ -80,7 +79,6 @@ function AppLayout() {
 
 function AppLayoutContent() {
   const navigate = useNavigate();
-  const location = useLocation();
 
   const logout = async () => {
     await supabase.auth.signOut();
@@ -92,119 +90,29 @@ function AppLayoutContent() {
     socio?.id ?? null,
   );
 
-  const navItem = (to: string, label: string, Icon: typeof Building2) => {
-    const active = location.pathname === to;
-    return (
-      <Link
-        to={to}
-        data-tour={NAV_TOUR_TARGET[to]}
-        className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-          active
-            ? "bg-sidebar-accent text-sidebar-accent-foreground"
-            : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
-        }`}
-      >
-        <Icon className="h-4 w-4" />
-        {label}
-      </Link>
-    );
-  };
+  const grupos: NavGrupo[] = [
+    {
+      itens: [
+        { to: "/app", label: "Minha Unidade", icon: Building2, exato: true, tour: NAV_TOUR_TARGET["/app"] },
+        { to: "/app/progresso", label: "Jornada", icon: TrendingUp, tour: NAV_TOUR_TARGET["/app/progresso"] },
+        { to: "/app/marketing", label: "Marketing", icon: Megaphone, tour: NAV_TOUR_TARGET["/app/marketing"] },
+        { to: "/app/financeiro", label: "Financeiro", icon: Wallet, tour: NAV_TOUR_TARGET["/app/financeiro"] },
+        { to: "/app/obra", label: "Obra", icon: HardHat, tour: NAV_TOUR_TARGET["/app/obra"] },
+        { to: "/app/central", label: "Central de Suporte", icon: LifeBuoy, tour: NAV_TOUR_TARGET["/app/central"] },
+        { to: "/app/camisas", label: "Camisas", icon: Shirt, tour: NAV_TOUR_TARGET["/app/camisas"] },
+      ],
+    },
+  ];
 
   return (
-    <div className="flex h-dvh bg-background">
-      <aside className="hidden w-60 flex-col overflow-y-auto bg-sidebar p-4 md:flex">
-        <div className="mb-8 px-2">
-          <img src={lavouraLogo} alt="Lavoura" className="h-12 w-auto brightness-0 invert" />
-        </div>
-        <nav className="flex-1 space-y-1">
-          {navItem("/app", "Minha Unidade", Building2)}
-          {navItem("/app/financeiro", "Financeiro", Wallet)}
-          {navItem("/app/central", "Central de Suporte", LifeBuoy)}
-          {navItem("/app/obra", "Obra", HardHat)}
-          {navItem("/app/progresso", "Progresso", TrendingUp)}
-          {navItem("/app/marketing", "Marketing", Megaphone)}
-          {navItem("/app/camisas", "Camisas", Shirt)}
-        </nav>
-        <Button
-          variant="ghost"
-          onClick={logout}
-          className="justify-start text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
-        >
-          <LogOut className="mr-2 h-4 w-4" /> Sair
-        </Button>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header
-          className="flex items-center justify-between border-b border-border bg-card px-4 py-3 md:hidden"
-          style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
-        >
-          <img src={lavouraLogo} alt="Lavoura" className="h-9 w-auto" />
-          <Button variant="ghost" size="sm" onClick={logout} aria-label="Sair">
-            <LogOut className="h-4 w-4" />
-          </Button>
-        </header>
-        <nav className="flex gap-2 overflow-x-auto border-b border-border bg-card px-4 py-2 md:hidden">
-          <Link
-            to="/app"
-            data-tour="nav-unidade"
-            className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            Minha Unidade
-          </Link>
-          <Link
-            to="/app/financeiro"
-            data-tour="nav-financeiro"
-            className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            Financeiro
-          </Link>
-          <Link
-            to="/app/central"
-            data-tour="nav-central"
-            className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            Central
-          </Link>
-          <Link
-            to="/app/obra"
-            data-tour="nav-obra"
-            className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            Obra
-          </Link>
-          <Link
-            to="/app/progresso"
-            data-tour="nav-progresso"
-            className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            Progresso
-          </Link>
-          <Link
-            to="/app/marketing"
-            data-tour="nav-marketing"
-            className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            Marketing
-          </Link>
-          <Link
-            to="/app/camisas"
-            data-tour="nav-camisas"
-            className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            Camisas
-          </Link>
-        </nav>
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
-          <Outlet />
-        </main>
-      </div>
+    <>
+      <Shell grupos={grupos} rotulo="Área do franqueado" onSair={logout} />
 
       {!appStateLoading && socio && !tourCompleto && (
         <GuidedTour steps={ONBOARDING_TOUR_STEPS} onFinish={markTourCompleto} />
       )}
 
       {socio && <ChatWidget />}
-    </div>
+    </>
   );
 }

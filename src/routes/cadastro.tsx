@@ -25,6 +25,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { uploadSocioDocs } from "@/lib/socio-docs.functions";
 
 export const Route = createFileRoute("/cadastro")({
+  validateSearch: (s: Record<string, unknown>): { unidade?: string } =>
+    typeof s.unidade === "string" || typeof s.unidade === "number" ? { unidade: String(s.unidade) } : {},
   head: () => ({
     meta: [
       { title: "Cadastro de Franqueados — \n" },
@@ -57,7 +59,9 @@ function validateSocio(s: SocioData): Partial<Record<keyof SocioData, string>> {
 
 function PublicForm() {
   const navigate = useNavigate();
-  const [numeroUnidade, setNumeroUnidade] = useState<string>("");
+  // Link enviado pelo CRM já vem com a unidade escolhida (?unidade=011)
+  const { unidade: unidadeDoLink } = Route.useSearch();
+  const [numeroUnidade, setNumeroUnidade] = useState<string>(unidadeDoLink ?? "");
   const [socios, setSocios] = useState<SocioData[]>([emptySocio()]);
   const [errs, setErrs] = useState<Array<Partial<Record<keyof SocioData, string>>>>([{}]);
   const [docs, setDocs] = useState<SocioDocs[]>([emptyDocs()]);

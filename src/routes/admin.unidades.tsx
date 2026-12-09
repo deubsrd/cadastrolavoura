@@ -45,6 +45,10 @@ type Unidade = {
   endereco: string | null;
   cnpj: string | null;
   link_projeto_3d: string | null;
+  codigo: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
 };
 const FASES = [
   { value: "implantacao", label: "Em implantação" },
@@ -65,13 +69,14 @@ function AdminUnidades() {
   const [rows, setRows] = useState<Unidade[]>([]);
   const [numero, setNumero] = useState("");
   const [nome, setNome] = useState("");
+  const [cidadeNova, setCidadeNova] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<Unidade | null>(null);
   const [socios, setSocios] = useState<SocioBrief[]>([]);
   const [loadingSocios, setLoadingSocios] = useState(false);
   const [editing, setEditing] = useState<Unidade | null>(null);
-  const [editForm, setEditForm] = useState({ numero: "", nome: "", endereco: "", cnpj: "", link_projeto_3d: "" });
+  const [editForm, setEditForm] = useState({ numero: "", nome: "", endereco: "", cnpj: "", link_projeto_3d: "", codigo: "", bairro: "", cidade: "", uf: "" });
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [transferindo, setTransferindo] = useState<SocioBrief | null>(null);
@@ -120,6 +125,10 @@ function AdminUnidades() {
       endereco: u.endereco ?? "",
       cnpj: u.cnpj ?? "",
       link_projeto_3d: u.link_projeto_3d ?? "",
+      codigo: u.codigo ?? "",
+      bairro: u.bairro ?? "",
+      cidade: u.cidade ?? "",
+      uf: u.uf ?? "",
     });
   };
 
@@ -134,6 +143,10 @@ function AdminUnidades() {
       endereco: editForm.endereco.trim() || null,
       cnpj: editForm.cnpj.trim() || null,
       link_projeto_3d: editForm.link_projeto_3d.trim() || null,
+      bairro: editForm.bairro.trim() || null,
+      cidade: editForm.cidade.trim() || null,
+      uf: editForm.uf.trim().toUpperCase() || null,
+      ...(editForm.codigo.trim() ? { codigo: editForm.codigo.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") } : {}),
     };
     const { data, error } = await withDbRetry(() =>
       supabase.from("unidades").update(payload).eq("id", editing.id).select("*").single(),
@@ -189,7 +202,12 @@ function AdminUnidades() {
         () =>
           supabase
             .from("unidades")
-            .insert({ numero: numero.trim(), nome: nome.trim() || null })
+            .insert({
+              numero: numero.trim(),
+              bairro: nome.trim() || null,
+              nome: nome.trim() ? `Lavoura ${nome.trim()}` : null,
+              cidade: cidadeNova.trim() || null,
+            })
             .select("*")
             .single(),
         2,
@@ -202,6 +220,7 @@ function AdminUnidades() {
         );
       setNumero("");
       setNome("");
+      setCidadeNova("");
       toast.success("Unidade criada.");
       setRows((prev) =>
         [...prev, data as Unidade].sort((a, b) => a.numero.localeCompare(b.numero)),
@@ -252,7 +271,7 @@ function AdminUnidades() {
           <CardTitle className="text-base">Nova unidade</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={add} className="grid gap-3 sm:grid-cols-[140px_1fr_auto]">
+          <form onSubmit={add} className="grid gap-3 sm:grid-cols-[120px_1fr_1fr_auto]">
             <div className="space-y-1">
               <Label htmlFor="numero">Número</Label>
               <Input
@@ -263,12 +282,21 @@ function AdminUnidades() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="nome">Nome (opcional)</Label>
+              <Label htmlFor="nome">Bairro</Label>
               <Input
                 id="nome"
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
-                placeholder="Lavoura Centro"
+                placeholder="Caimbé"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="cidade-nova">Cidade</Label>
+              <Input
+                id="cidade-nova"
+                value={cidadeNova}
+                onChange={(e) => setCidadeNova(e.target.value)}
+                placeholder="Boa Vista"
               />
             </div>
             <div className="flex items-end">
@@ -299,6 +327,7 @@ function AdminUnidades() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Número</TableHead>
+                  <TableHead>Código</TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Fase</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
@@ -316,6 +345,7 @@ function AdminUnidades() {
                         {u.numero}
                       </button>
                     </TableCell>
+                    <TableCell className="font-mono text-xs">{u.codigo ?? "—"}</TableCell>
                     <TableCell>
                       <button
                         type="button"
@@ -507,6 +537,25 @@ function AdminUnidades() {
                   placeholder="Lavoura Centro"
                 />
               </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_70px]">
+              <div className="space-y-1">
+                <Label htmlFor="edit-bairro">Bairro</Label>
+                <Input id="edit-bairro" value={editForm.bairro} onChange={(e) => setEditForm((f) => ({ ...f, bairro: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="edit-cidade">Cidade</Label>
+                <Input id="edit-cidade" value={editForm.cidade} onChange={(e) => setEditForm((f) => ({ ...f, cidade: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="edit-uf">UF</Label>
+                <Input id="edit-uf" maxLength={2} value={editForm.uf} onChange={(e) => setEditForm((f) => ({ ...f, uf: e.target.value }))} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="edit-codigo">Código (link da unidade)</Label>
+              <Input id="edit-codigo" value={editForm.codigo} onChange={(e) => setEditForm((f) => ({ ...f, codigo: e.target.value }))} placeholder="caimbe-006" />
+              <p className="text-xs text-muted-foreground">Mudar o código muda o endereço do link da unidade.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="edit-cnpj">CNPJ</Label>

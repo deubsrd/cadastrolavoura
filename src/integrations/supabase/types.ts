@@ -383,6 +383,7 @@ export type Database = {
       }
       jornada_etapas: {
         Row: {
+          prazo_dias: number
           descricao: string | null
           id: string
           nome: string
@@ -392,6 +393,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          prazo_dias?: number
           descricao?: string | null
           id?: string
           nome: string
@@ -400,6 +402,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          prazo_dias?: number
           descricao?: string | null
           id?: string
           nome?: string
@@ -409,8 +412,124 @@ export type Database = {
         }
         Relationships: []
       }
+      jornada_movimentos: {
+        Row: {
+          id: string
+          unidade_id: string
+          de_etapa: number | null
+          para_etapa: number
+          origem: string
+          com_pendencia: boolean
+          por: string | null
+          em: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          unidade_id: string
+          de_etapa?: number | null
+          para_etapa: number
+          origem?: string
+          com_pendencia?: boolean
+          por?: string | null
+          em?: string
+        }
+        Update: {
+          id?: string
+          unidade_id?: string
+          de_etapa?: number | null
+          para_etapa?: number
+          origem?: string
+          com_pendencia?: boolean
+          por?: string | null
+          em?: string
+        }
+        Relationships: []
+      }
+      unidade_link: {
+        Row: {
+          unidade_id: string
+          titulo: string | null
+          descricao: string | null
+          whatsapp: string | null
+          instagram: string | null
+          endereco: string | null
+          maps_url: string | null
+          horario: string | null
+          avaliacao_url: string | null
+          foto_url: string | null
+          botoes: Json
+          publicado: boolean
+          acessos: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          unidade_id: string
+          titulo?: string | null
+          descricao?: string | null
+          whatsapp?: string | null
+          instagram?: string | null
+          endereco?: string | null
+          maps_url?: string | null
+          horario?: string | null
+          avaliacao_url?: string | null
+          foto_url?: string | null
+          botoes?: Json
+          publicado?: boolean
+          acessos?: number
+          updated_at?: string
+        }
+        Update: {
+          unidade_id?: string
+          titulo?: string | null
+          descricao?: string | null
+          whatsapp?: string | null
+          instagram?: string | null
+          endereco?: string | null
+          maps_url?: string | null
+          horario?: string | null
+          avaliacao_url?: string | null
+          foto_url?: string | null
+          botoes?: Json
+          publicado?: boolean
+          acessos?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      delivery_unidades: {
+        Row: {
+          id: string
+          nome: string
+          slug: string
+          cidade: string
+          unidade_id: string | null
+          ativo: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          nome: string
+          slug: string
+          cidade: string
+          unidade_id?: string | null
+          ativo?: boolean
+        }
+        Update: {
+          id?: string
+          nome?: string
+          slug?: string
+          cidade?: string
+          unidade_id?: string | null
+          ativo?: boolean
+        }
+        Relationships: []
+      }
       jornada_progresso: {
         Row: {
+          concluido_por: string | null
+          origem: string | null
           concluido: boolean
           concluido_em: string | null
           id: string
@@ -419,6 +538,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          concluido_por?: string | null
+          origem?: string | null
           concluido?: boolean
           concluido_em?: string | null
           id?: string
@@ -426,6 +547,8 @@ export type Database = {
           unidade_id: string
         }
         Update: {
+          concluido_por?: string | null
+          origem?: string | null
           concluido?: boolean
           concluido_em?: string | null
           id?: string
@@ -451,6 +574,10 @@ export type Database = {
       }
       jornada_subitens: {
         Row: {
+          responsavel: string
+          obrigatoria: boolean
+          automatica: string | null
+          descricao: string | null
           etapa_id: string
           id: string
           ordem: number
@@ -458,12 +585,20 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          responsavel?: string
+          obrigatoria?: boolean
+          automatica?: string | null
+          descricao?: string | null
           etapa_id: string
           id?: string
           ordem?: number
           texto: string
         }
         Update: {
+          responsavel?: string
+          obrigatoria?: boolean
+          automatica?: string | null
+          descricao?: string | null
           etapa_id?: string
           id?: string
           ordem?: number
@@ -1963,6 +2098,16 @@ export type Database = {
       }
       unidades: {
         Row: {
+          codigo: string | null
+          bairro: string | null
+          cidade: string | null
+          uf: string | null
+          jornada_inicio: string
+          etapa_atual: number
+          etapa_desde: string
+          inaugurada_em: string | null
+          delivery_ativo: boolean
+          crm_lead_id: string | null
           ativo: boolean
           cnpj: string | null
           created_at: string
@@ -1976,6 +2121,16 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          codigo?: string | null
+          bairro?: string | null
+          cidade?: string | null
+          uf?: string | null
+          jornada_inicio?: string
+          etapa_atual?: number
+          etapa_desde?: string
+          inaugurada_em?: string | null
+          delivery_ativo?: boolean
+          crm_lead_id?: string | null
           ativo?: boolean
           cnpj?: string | null
           created_at?: string
@@ -1988,6 +2143,16 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          codigo?: string | null
+          bairro?: string | null
+          cidade?: string | null
+          uf?: string | null
+          jornada_inicio?: string
+          etapa_atual?: number
+          etapa_desde?: string
+          inaugurada_em?: string | null
+          delivery_ativo?: boolean
+          crm_lead_id?: string | null
           ativo?: boolean
           cnpj?: string | null
           created_at?: string
@@ -2028,6 +2193,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      jornada_mover: {
+        Args: { _unidade: string; _para: number; _origem?: string }
+        Returns: undefined
+      }
+      delivery_alternar: { Args: { _unidade: string; _ligar: boolean }; Returns: string }
+      link_publico: { Args: { _codigo: string }; Returns: Json }
+      sou_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      criar_unidade_do_lead: {
+        Args: { _lead: string; _bairro: string; _cidade: string; _uf: string }
+        Returns: Json
+      }
       criar_pedido_camisa_publico: {
         Args: { p_itens: Json; p_unidade_id: string }
         Returns: number

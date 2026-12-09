@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UpdatesCard } from "@/components/onboarding/UpdatesCard";
+import { ResumoUnidade } from "@/components/unidade/ResumoUnidade";
 import { getUpdatesNaoVistas } from "@/lib/sistema-updates";
 import { FileText, Download, Eye, Building2 } from "lucide-react";
 
@@ -80,12 +81,14 @@ function MinhaUnidade() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Minha Unidade</h1>
-        <p className="text-sm text-muted-foreground">
-          Dados cadastrais e documentos da sua unidade Lavoura.
-        </p>
+      <div className="lv-rise">
+        <p className="lv-kicker">Unidade {unidade.numero}</p>
+        <h1 className="lv-title text-3xl md:text-4xl">
+          <span className="lv-tarja">Minha</span> <span className="lv-imp">unidade</span>
+        </h1>
       </div>
+
+      <ResumoUnidade unidadeId={unidade.id} />
 
       <UpdatesCard updates={novidades} onDismiss={markAtualizacoesVistas} />
 

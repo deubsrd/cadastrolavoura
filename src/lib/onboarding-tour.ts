@@ -36,8 +36,8 @@ export const ONBOARDING_TOUR_STEPS: TourStep[] = [
   },
   {
     target: "nav-progresso",
-    title: "Progresso",
+    title: "Jornada",
     description:
-      "Veja em que etapa da jornada de implementação sua unidade está, do zero até a abertura das portas.",
+      "Veja a previsão de inauguração da sua unidade e marque as suas missões de cada etapa. Quando todas estiverem feitas, a etapa avança sozinha.",
   },
 ];

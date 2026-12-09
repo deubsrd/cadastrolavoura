@@ -39,6 +39,8 @@ import {
 import logoEscura from "@/assets/lavoura-logo-escura.svg";
 import logoBranca from "@/assets/lavoura-logo-branca.svg";
 import heic2any from "heic2any";
+import { Link2 } from "lucide-react";
+import { LinkEditor } from "@/components/unidade/LinkEditor";
 
 export const Route = createFileRoute("/app/marketing")({
   head: () => ({ meta: [{ title: "Marketing — Sistema Lavoura" }] }),
@@ -193,7 +195,8 @@ async function renderizarArtePng(props: AnuncioTemplateProps): Promise<string> {
 }
 
 function MarketingPage() {
-  const [activeTab, setActiveTab] = useState("gerar");
+  const { unidadeId } = useFranqueado();
+  const [activeTab, setActiveTab] = useState("link");
   // Ponte entre a aba Calendário e a aba Gerar post: quando o franqueado
   // clica em "Gerar este post" num item do calendário, guardamos aqui pra
   // marcar aquele item como publicado assim que o post for gerado.
@@ -204,16 +207,22 @@ function MarketingPage() {
   } | null>(null);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Marketing</h1>
-        <p className="text-sm text-muted-foreground">
-          Gere posts para o Instagram, planeje o calendário editorial e veja o que já foi publicado.
+    <div className={activeTab === "link" ? "mx-auto max-w-5xl space-y-6" : "mx-auto max-w-2xl space-y-6"}>
+      <div className="lv-rise">
+        <p className="lv-kicker">Marketing da unidade</p>
+        <h1 className="lv-title text-3xl md:text-4xl">
+          <span className="lv-tarja">Marketing</span>
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          O link da sua unidade, posts para o Instagram, calendário editorial e o que já foi publicado.
         </p>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="link">
+            <Link2 className="mr-1.5 h-4 w-4" /> Link da unidade
+          </TabsTrigger>
           <TabsTrigger value="gerar">
             <Sparkles className="mr-1.5 h-4 w-4" /> Gerar post
           </TabsTrigger>
@@ -224,6 +233,14 @@ function MarketingPage() {
             <History className="mr-1.5 h-4 w-4" /> Histórico
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="link" className="mt-4">
+          {unidadeId ? (
+            <LinkEditor unidadeId={unidadeId} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Sua unidade ainda não foi vinculada.</p>
+          )}
+        </TabsContent>
 
         <TabsContent value="gerar" className="mt-4">
           <GerarPostTab

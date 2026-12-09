@@ -33,6 +33,7 @@ import { Route as AppFinanceiroRouteImport } from './routes/app.financeiro'
 import { Route as AppMarketingRouteImport } from './routes/app.marketing'
 import { Route as AppObraRouteImport } from './routes/app.obra'
 import { Route as AppProgressoRouteImport } from './routes/app.progresso'
+import { Route as LCodigoRouteImport } from './routes/l.$codigo'
 import { Route as AdminSdrIndexRouteImport } from './routes/admin.sdr.index'
 import { Route as AdminSdrAgenteRouteImport } from './routes/admin.sdr.agente'
 import { Route as AdminSdrPipelineRouteImport } from './routes/admin.sdr.pipeline'
@@ -168,6 +169,11 @@ const AppProgressoRoute = AppProgressoRouteImport.update({
   path: '/progresso',
   getParentRoute: () => AppRoute,
 } as any)
+const LCodigoRoute = LCodigoRouteImport.update({
+  id: '/l/$codigo',
+  path: '/l/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminSdrIndexRoute = AdminSdrIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -263,6 +269,7 @@ export interface FileRoutesByFullPath {
   '/app/marketing': typeof AppMarketingRoute
   '/app/obra': typeof AppObraRoute
   '/app/progresso': typeof AppProgressoRoute
+  '/l/$codigo': typeof LCodigoRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/admin/sdr/agente': typeof AdminSdrAgenteRoute
@@ -299,6 +306,7 @@ export interface FileRoutesByTo {
   '/app/marketing': typeof AppMarketingRoute
   '/app/obra': typeof AppObraRoute
   '/app/progresso': typeof AppProgressoRoute
+  '/l/$codigo': typeof LCodigoRoute
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/admin/sdr/agente': typeof AdminSdrAgenteRoute
@@ -340,6 +348,7 @@ export interface FileRoutesById {
   '/app/marketing': typeof AppMarketingRoute
   '/app/obra': typeof AppObraRoute
   '/app/progresso': typeof AppProgressoRoute
+  '/l/$codigo': typeof LCodigoRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/admin/sdr/agente': typeof AdminSdrAgenteRoute
@@ -382,6 +391,7 @@ export interface FileRouteTypes {
     | '/app/marketing'
     | '/app/obra'
     | '/app/progresso'
+    | '/l/$codigo'
     | '/admin/'
     | '/app/'
     | '/admin/sdr/agente'
@@ -418,6 +428,7 @@ export interface FileRouteTypes {
     | '/app/marketing'
     | '/app/obra'
     | '/app/progresso'
+    | '/l/$codigo'
     | '/admin'
     | '/app'
     | '/admin/sdr/agente'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/app/marketing'
     | '/app/obra'
     | '/app/progresso'
+    | '/l/$codigo'
     | '/admin/'
     | '/app/'
     | '/admin/sdr/agente'
@@ -485,6 +497,7 @@ export interface RootRouteChildren {
   DefinirSenhaRoute: typeof DefinirSenhaRoute
   ObrigadoRoute: typeof ObrigadoRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  LCodigoRoute: typeof LCodigoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -656,6 +669,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/progresso'
       preLoaderRoute: typeof AppProgressoRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/l/$codigo': {
+      id: '/l/$codigo'
+      path: '/l/$codigo'
+      fullPath: '/l/$codigo'
+      preLoaderRoute: typeof LCodigoRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/sdr/': {
       id: '/admin/sdr/'
@@ -863,6 +883,7 @@ const rootRouteChildren: RootRouteChildren = {
   DefinirSenhaRoute: DefinirSenhaRoute,
   ObrigadoRoute: ObrigadoRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  LCodigoRoute: LCodigoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
