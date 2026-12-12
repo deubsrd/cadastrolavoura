@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Building2, HardHat, Map, MessageCircleQuestion, FileText, Shirt, Megaphone, Bot, Briefcase, CalendarDays } from "lucide-react";
+import { Users, Building2, HardHat, Map, MessageCircleQuestion, FileText, Shirt, Megaphone, Briefcase, CalendarDays } from "lucide-react";
 import { Shell, type NavGrupo } from "@/components/layout/Shell";
 import { CRM_URL } from "@/lib/links";
 
@@ -21,8 +21,7 @@ const GRUPOS: NavGrupo[] = [
       { to: "/admin/agenda", label: "Agenda", icon: CalendarDays },
       { to: CRM_URL, label: "Comercial (CRM)", icon: Briefcase, externo: true },
       { to: "/admin/jornada", label: "Jornada", icon: Map },
-      { to: "/admin/social", label: "Social Selling", icon: Megaphone },
-      { to: "/admin/sdr", label: "SDR WhatsApp", icon: Bot },
+      { to: `${CRM_URL}/social`, label: "Social Selling (CRM)", icon: Megaphone, externo: true },
     ],
   },
   {

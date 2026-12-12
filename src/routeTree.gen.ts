@@ -24,8 +24,6 @@ import { Route as AdminDocumentosRouteImport } from './routes/admin.documentos'
 import { Route as AdminDuvidasRouteImport } from './routes/admin.duvidas'
 import { Route as AdminJornadaRouteImport } from './routes/admin.jornada'
 import { Route as AdminObraRouteImport } from './routes/admin.obra'
-import { Route as AdminSdrRouteImport } from './routes/admin.sdr'
-import { Route as AdminSocialRouteImport } from './routes/admin.social'
 import { Route as AdminUnidadesRouteImport } from './routes/admin.unidades'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppCamisasRouteImport } from './routes/app.camisas'
@@ -35,20 +33,6 @@ import { Route as AppMarketingRouteImport } from './routes/app.marketing'
 import { Route as AppObraRouteImport } from './routes/app.obra'
 import { Route as AppProgressoRouteImport } from './routes/app.progresso'
 import { Route as LCodigoRouteImport } from './routes/l.$codigo'
-import { Route as AdminSdrIndexRouteImport } from './routes/admin.sdr.index'
-import { Route as AdminSdrAgenteRouteImport } from './routes/admin.sdr.agente'
-import { Route as AdminSdrPipelineRouteImport } from './routes/admin.sdr.pipeline'
-import { Route as AdminSocialIndexRouteImport } from './routes/admin.social.index'
-import { Route as AdminSocialAssistenteRouteImport } from './routes/admin.social.assistente'
-import { Route as AdminSocialChatRouteImport } from './routes/admin.social.chat'
-import { Route as AdminSocialConfigRouteImport } from './routes/admin.social.config'
-import { Route as AdminSocialContatosRouteImport } from './routes/admin.social.contatos'
-import { Route as AdminSocialInboxRouteImport } from './routes/admin.social.inbox'
-import { Route as AdminSocialRankingRouteImport } from './routes/admin.social.ranking'
-import { Route as AdminSocialRespostasRouteImport } from './routes/admin.social.respostas'
-import { Route as AdminSocialTemplatesRouteImport } from './routes/admin.social.templates'
-import { Route as AdminSocialAutomacoesIndexRouteImport } from './routes/admin.social.automacoes.index'
-import { Route as AdminSocialAutomacoesIdRouteImport } from './routes/admin.social.automacoes.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -125,16 +109,6 @@ const AdminObraRoute = AdminObraRouteImport.update({
   path: '/obra',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminSdrRoute = AdminSdrRouteImport.update({
-  id: '/sdr',
-  path: '/sdr',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSocialRoute = AdminSocialRouteImport.update({
-  id: '/social',
-  path: '/social',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminUnidadesRoute = AdminUnidadesRouteImport.update({
   id: '/unidades',
   path: '/unidades',
@@ -180,77 +154,6 @@ const LCodigoRoute = LCodigoRouteImport.update({
   path: '/l/$codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminSdrIndexRoute = AdminSdrIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminSdrRoute,
-} as any)
-const AdminSdrAgenteRoute = AdminSdrAgenteRouteImport.update({
-  id: '/agente',
-  path: '/agente',
-  getParentRoute: () => AdminSdrRoute,
-} as any)
-const AdminSdrPipelineRoute = AdminSdrPipelineRouteImport.update({
-  id: '/pipeline',
-  path: '/pipeline',
-  getParentRoute: () => AdminSdrRoute,
-} as any)
-const AdminSocialIndexRoute = AdminSocialIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialAssistenteRoute = AdminSocialAssistenteRouteImport.update({
-  id: '/assistente',
-  path: '/assistente',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialChatRoute = AdminSocialChatRouteImport.update({
-  id: '/chat',
-  path: '/chat',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialConfigRoute = AdminSocialConfigRouteImport.update({
-  id: '/config',
-  path: '/config',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialContatosRoute = AdminSocialContatosRouteImport.update({
-  id: '/contatos',
-  path: '/contatos',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialInboxRoute = AdminSocialInboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialRankingRoute = AdminSocialRankingRouteImport.update({
-  id: '/ranking',
-  path: '/ranking',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialRespostasRoute = AdminSocialRespostasRouteImport.update({
-  id: '/respostas',
-  path: '/respostas',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialTemplatesRoute = AdminSocialTemplatesRouteImport.update({
-  id: '/templates',
-  path: '/templates',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
-const AdminSocialAutomacoesIndexRoute =
-  AdminSocialAutomacoesIndexRouteImport.update({
-    id: '/automacoes/',
-    path: '/automacoes/',
-    getParentRoute: () => AdminSocialRoute,
-  } as any)
-const AdminSocialAutomacoesIdRoute = AdminSocialAutomacoesIdRouteImport.update({
-  id: '/automacoes/$id',
-  path: '/automacoes/$id',
-  getParentRoute: () => AdminSocialRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -267,8 +170,6 @@ export interface FileRoutesByFullPath {
   '/admin/duvidas': typeof AdminDuvidasRoute
   '/admin/jornada': typeof AdminJornadaRoute
   '/admin/obra': typeof AdminObraRoute
-  '/admin/sdr': typeof AdminSdrRouteWithChildren
-  '/admin/social': typeof AdminSocialRouteWithChildren
   '/admin/unidades': typeof AdminUnidadesRoute
   '/app/camisas': typeof AppCamisasRoute
   '/app/central': typeof AppCentralRoute
@@ -279,20 +180,6 @@ export interface FileRoutesByFullPath {
   '/l/$codigo': typeof LCodigoRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
-  '/admin/sdr/agente': typeof AdminSdrAgenteRoute
-  '/admin/sdr/pipeline': typeof AdminSdrPipelineRoute
-  '/admin/social/assistente': typeof AdminSocialAssistenteRoute
-  '/admin/social/chat': typeof AdminSocialChatRoute
-  '/admin/social/config': typeof AdminSocialConfigRoute
-  '/admin/social/contatos': typeof AdminSocialContatosRoute
-  '/admin/social/inbox': typeof AdminSocialInboxRoute
-  '/admin/social/ranking': typeof AdminSocialRankingRoute
-  '/admin/social/respostas': typeof AdminSocialRespostasRoute
-  '/admin/social/templates': typeof AdminSocialTemplatesRoute
-  '/admin/sdr/': typeof AdminSdrIndexRoute
-  '/admin/social/': typeof AdminSocialIndexRoute
-  '/admin/social/automacoes/$id': typeof AdminSocialAutomacoesIdRoute
-  '/admin/social/automacoes/': typeof AdminSocialAutomacoesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -317,20 +204,6 @@ export interface FileRoutesByTo {
   '/l/$codigo': typeof LCodigoRoute
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
-  '/admin/sdr/agente': typeof AdminSdrAgenteRoute
-  '/admin/sdr/pipeline': typeof AdminSdrPipelineRoute
-  '/admin/social/assistente': typeof AdminSocialAssistenteRoute
-  '/admin/social/chat': typeof AdminSocialChatRoute
-  '/admin/social/config': typeof AdminSocialConfigRoute
-  '/admin/social/contatos': typeof AdminSocialContatosRoute
-  '/admin/social/inbox': typeof AdminSocialInboxRoute
-  '/admin/social/ranking': typeof AdminSocialRankingRoute
-  '/admin/social/respostas': typeof AdminSocialRespostasRoute
-  '/admin/social/templates': typeof AdminSocialTemplatesRoute
-  '/admin/sdr': typeof AdminSdrIndexRoute
-  '/admin/social': typeof AdminSocialIndexRoute
-  '/admin/social/automacoes/$id': typeof AdminSocialAutomacoesIdRoute
-  '/admin/social/automacoes': typeof AdminSocialAutomacoesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -348,8 +221,6 @@ export interface FileRoutesById {
   '/admin/duvidas': typeof AdminDuvidasRoute
   '/admin/jornada': typeof AdminJornadaRoute
   '/admin/obra': typeof AdminObraRoute
-  '/admin/sdr': typeof AdminSdrRouteWithChildren
-  '/admin/social': typeof AdminSocialRouteWithChildren
   '/admin/unidades': typeof AdminUnidadesRoute
   '/app/camisas': typeof AppCamisasRoute
   '/app/central': typeof AppCentralRoute
@@ -360,20 +231,6 @@ export interface FileRoutesById {
   '/l/$codigo': typeof LCodigoRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
-  '/admin/sdr/agente': typeof AdminSdrAgenteRoute
-  '/admin/sdr/pipeline': typeof AdminSdrPipelineRoute
-  '/admin/social/assistente': typeof AdminSocialAssistenteRoute
-  '/admin/social/chat': typeof AdminSocialChatRoute
-  '/admin/social/config': typeof AdminSocialConfigRoute
-  '/admin/social/contatos': typeof AdminSocialContatosRoute
-  '/admin/social/inbox': typeof AdminSocialInboxRoute
-  '/admin/social/ranking': typeof AdminSocialRankingRoute
-  '/admin/social/respostas': typeof AdminSocialRespostasRoute
-  '/admin/social/templates': typeof AdminSocialTemplatesRoute
-  '/admin/sdr/': typeof AdminSdrIndexRoute
-  '/admin/social/': typeof AdminSocialIndexRoute
-  '/admin/social/automacoes/$id': typeof AdminSocialAutomacoesIdRoute
-  '/admin/social/automacoes/': typeof AdminSocialAutomacoesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -392,8 +249,6 @@ export interface FileRouteTypes {
     | '/admin/duvidas'
     | '/admin/jornada'
     | '/admin/obra'
-    | '/admin/sdr'
-    | '/admin/social'
     | '/admin/unidades'
     | '/app/camisas'
     | '/app/central'
@@ -404,20 +259,6 @@ export interface FileRouteTypes {
     | '/l/$codigo'
     | '/admin/'
     | '/app/'
-    | '/admin/sdr/agente'
-    | '/admin/sdr/pipeline'
-    | '/admin/social/assistente'
-    | '/admin/social/chat'
-    | '/admin/social/config'
-    | '/admin/social/contatos'
-    | '/admin/social/inbox'
-    | '/admin/social/ranking'
-    | '/admin/social/respostas'
-    | '/admin/social/templates'
-    | '/admin/sdr/'
-    | '/admin/social/'
-    | '/admin/social/automacoes/$id'
-    | '/admin/social/automacoes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -442,20 +283,6 @@ export interface FileRouteTypes {
     | '/l/$codigo'
     | '/admin'
     | '/app'
-    | '/admin/sdr/agente'
-    | '/admin/sdr/pipeline'
-    | '/admin/social/assistente'
-    | '/admin/social/chat'
-    | '/admin/social/config'
-    | '/admin/social/contatos'
-    | '/admin/social/inbox'
-    | '/admin/social/ranking'
-    | '/admin/social/respostas'
-    | '/admin/social/templates'
-    | '/admin/sdr'
-    | '/admin/social'
-    | '/admin/social/automacoes/$id'
-    | '/admin/social/automacoes'
   id:
     | '__root__'
     | '/'
@@ -472,8 +299,6 @@ export interface FileRouteTypes {
     | '/admin/duvidas'
     | '/admin/jornada'
     | '/admin/obra'
-    | '/admin/sdr'
-    | '/admin/social'
     | '/admin/unidades'
     | '/app/camisas'
     | '/app/central'
@@ -484,20 +309,6 @@ export interface FileRouteTypes {
     | '/l/$codigo'
     | '/admin/'
     | '/app/'
-    | '/admin/sdr/agente'
-    | '/admin/sdr/pipeline'
-    | '/admin/social/assistente'
-    | '/admin/social/chat'
-    | '/admin/social/config'
-    | '/admin/social/contatos'
-    | '/admin/social/inbox'
-    | '/admin/social/ranking'
-    | '/admin/social/respostas'
-    | '/admin/social/templates'
-    | '/admin/sdr/'
-    | '/admin/social/'
-    | '/admin/social/automacoes/$id'
-    | '/admin/social/automacoes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -619,20 +430,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminObraRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/sdr': {
-      id: '/admin/sdr'
-      path: '/sdr'
-      fullPath: '/admin/sdr'
-      preLoaderRoute: typeof AdminSdrRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/social': {
-      id: '/admin/social'
-      path: '/social'
-      fullPath: '/admin/social'
-      preLoaderRoute: typeof AdminSocialRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/unidades': {
       id: '/admin/unidades'
       path: '/unidades'
@@ -696,154 +493,8 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/sdr/': {
-      id: '/admin/sdr/'
-      path: '/'
-      fullPath: '/admin/sdr/'
-      preLoaderRoute: typeof AdminSdrIndexRouteImport
-      parentRoute: typeof AdminSdrRoute
-    }
-    '/admin/sdr/agente': {
-      id: '/admin/sdr/agente'
-      path: '/agente'
-      fullPath: '/admin/sdr/agente'
-      preLoaderRoute: typeof AdminSdrAgenteRouteImport
-      parentRoute: typeof AdminSdrRoute
-    }
-    '/admin/sdr/pipeline': {
-      id: '/admin/sdr/pipeline'
-      path: '/pipeline'
-      fullPath: '/admin/sdr/pipeline'
-      preLoaderRoute: typeof AdminSdrPipelineRouteImport
-      parentRoute: typeof AdminSdrRoute
-    }
-    '/admin/social/': {
-      id: '/admin/social/'
-      path: '/'
-      fullPath: '/admin/social/'
-      preLoaderRoute: typeof AdminSocialIndexRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/assistente': {
-      id: '/admin/social/assistente'
-      path: '/assistente'
-      fullPath: '/admin/social/assistente'
-      preLoaderRoute: typeof AdminSocialAssistenteRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/chat': {
-      id: '/admin/social/chat'
-      path: '/chat'
-      fullPath: '/admin/social/chat'
-      preLoaderRoute: typeof AdminSocialChatRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/config': {
-      id: '/admin/social/config'
-      path: '/config'
-      fullPath: '/admin/social/config'
-      preLoaderRoute: typeof AdminSocialConfigRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/contatos': {
-      id: '/admin/social/contatos'
-      path: '/contatos'
-      fullPath: '/admin/social/contatos'
-      preLoaderRoute: typeof AdminSocialContatosRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/inbox': {
-      id: '/admin/social/inbox'
-      path: '/inbox'
-      fullPath: '/admin/social/inbox'
-      preLoaderRoute: typeof AdminSocialInboxRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/ranking': {
-      id: '/admin/social/ranking'
-      path: '/ranking'
-      fullPath: '/admin/social/ranking'
-      preLoaderRoute: typeof AdminSocialRankingRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/respostas': {
-      id: '/admin/social/respostas'
-      path: '/respostas'
-      fullPath: '/admin/social/respostas'
-      preLoaderRoute: typeof AdminSocialRespostasRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/templates': {
-      id: '/admin/social/templates'
-      path: '/templates'
-      fullPath: '/admin/social/templates'
-      preLoaderRoute: typeof AdminSocialTemplatesRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/automacoes/': {
-      id: '/admin/social/automacoes/'
-      path: '/automacoes'
-      fullPath: '/admin/social/automacoes/'
-      preLoaderRoute: typeof AdminSocialAutomacoesIndexRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
-    '/admin/social/automacoes/$id': {
-      id: '/admin/social/automacoes/$id'
-      path: '/automacoes/$id'
-      fullPath: '/admin/social/automacoes/$id'
-      preLoaderRoute: typeof AdminSocialAutomacoesIdRouteImport
-      parentRoute: typeof AdminSocialRoute
-    }
   }
 }
-
-interface AdminSdrRouteChildren {
-  AdminSdrAgenteRoute: typeof AdminSdrAgenteRoute
-  AdminSdrPipelineRoute: typeof AdminSdrPipelineRoute
-  AdminSdrIndexRoute: typeof AdminSdrIndexRoute
-}
-
-const AdminSdrRouteChildren: AdminSdrRouteChildren = {
-  AdminSdrAgenteRoute: AdminSdrAgenteRoute,
-  AdminSdrPipelineRoute: AdminSdrPipelineRoute,
-  AdminSdrIndexRoute: AdminSdrIndexRoute,
-}
-
-const AdminSdrRouteWithChildren = AdminSdrRoute._addFileChildren(
-  AdminSdrRouteChildren,
-)
-
-interface AdminSocialRouteChildren {
-  AdminSocialAssistenteRoute: typeof AdminSocialAssistenteRoute
-  AdminSocialChatRoute: typeof AdminSocialChatRoute
-  AdminSocialConfigRoute: typeof AdminSocialConfigRoute
-  AdminSocialContatosRoute: typeof AdminSocialContatosRoute
-  AdminSocialInboxRoute: typeof AdminSocialInboxRoute
-  AdminSocialRankingRoute: typeof AdminSocialRankingRoute
-  AdminSocialRespostasRoute: typeof AdminSocialRespostasRoute
-  AdminSocialTemplatesRoute: typeof AdminSocialTemplatesRoute
-  AdminSocialIndexRoute: typeof AdminSocialIndexRoute
-  AdminSocialAutomacoesIdRoute: typeof AdminSocialAutomacoesIdRoute
-  AdminSocialAutomacoesIndexRoute: typeof AdminSocialAutomacoesIndexRoute
-}
-
-const AdminSocialRouteChildren: AdminSocialRouteChildren = {
-  AdminSocialAssistenteRoute: AdminSocialAssistenteRoute,
-  AdminSocialChatRoute: AdminSocialChatRoute,
-  AdminSocialConfigRoute: AdminSocialConfigRoute,
-  AdminSocialContatosRoute: AdminSocialContatosRoute,
-  AdminSocialInboxRoute: AdminSocialInboxRoute,
-  AdminSocialRankingRoute: AdminSocialRankingRoute,
-  AdminSocialRespostasRoute: AdminSocialRespostasRoute,
-  AdminSocialTemplatesRoute: AdminSocialTemplatesRoute,
-  AdminSocialIndexRoute: AdminSocialIndexRoute,
-  AdminSocialAutomacoesIdRoute: AdminSocialAutomacoesIdRoute,
-  AdminSocialAutomacoesIndexRoute: AdminSocialAutomacoesIndexRoute,
-}
-
-const AdminSocialRouteWithChildren = AdminSocialRoute._addFileChildren(
-  AdminSocialRouteChildren,
-)
 
 interface AdminRouteChildren {
   AdminAgendaRoute: typeof AdminAgendaRoute
@@ -852,8 +503,6 @@ interface AdminRouteChildren {
   AdminDuvidasRoute: typeof AdminDuvidasRoute
   AdminJornadaRoute: typeof AdminJornadaRoute
   AdminObraRoute: typeof AdminObraRoute
-  AdminSdrRoute: typeof AdminSdrRouteWithChildren
-  AdminSocialRoute: typeof AdminSocialRouteWithChildren
   AdminUnidadesRoute: typeof AdminUnidadesRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -865,8 +514,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminDuvidasRoute: AdminDuvidasRoute,
   AdminJornadaRoute: AdminJornadaRoute,
   AdminObraRoute: AdminObraRoute,
-  AdminSdrRoute: AdminSdrRouteWithChildren,
-  AdminSocialRoute: AdminSocialRouteWithChildren,
   AdminUnidadesRoute: AdminUnidadesRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
