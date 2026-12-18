@@ -8,6 +8,7 @@ import { useSocioAppState } from "@/hooks/use-socio-app-state";
 import { GuidedTour } from "@/components/onboarding/GuidedTour";
 import { ONBOARDING_TOUR_STEPS } from "@/lib/onboarding-tour";
 import { ChatWidget } from "@/components/support-chat/ChatWidget";
+import { SeletorUnidade } from "@/components/unidade/SeletorUnidade";
 
 const NAV_TOUR_TARGET: Record<string, string> = {
   "/app": "nav-unidade",
@@ -106,7 +107,13 @@ function AppLayoutContent() {
 
   return (
     <>
-      <Shell grupos={grupos} rotulo="Área do franqueado" onSair={logout} />
+      <Shell
+        grupos={grupos}
+        rotulo="Área do franqueado"
+        onSair={logout}
+        topo={<SeletorUnidade />}
+        topoMobile={<SeletorUnidade compacto />}
+      />
 
       {!appStateLoading && socio && !tourCompleto && (
         <GuidedTour steps={ONBOARDING_TOUR_STEPS} onFinish={markTourCompleto} />

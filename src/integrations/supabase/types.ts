@@ -1086,6 +1086,27 @@ export type Database = {
           },
         ]
       }
+      socio_unidades: {
+        Row: { socio_id: string; unidade_id: string; created_at: string }
+        Insert: { socio_id: string; unidade_id: string; created_at?: string }
+        Update: { socio_id?: string; unidade_id?: string; created_at?: string }
+        Relationships: [
+          {
+            foreignKeyName: "socio_unidades_socio_id_fkey"
+            columns: ["socio_id"]
+            isOneToOne: false
+            referencedRelation: "socios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "socio_unidades_unidade_id_fkey"
+            columns: ["unidade_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       socios: {
         Row: {
           bairro: string
@@ -2193,6 +2214,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      socio_adicionar_unidade: { Args: { p_socio: string; p_unidade: string }; Returns: undefined }
+      socio_transferir_unidade: {
+        Args: { p_socio: string; p_de: string; p_para: string }
+        Returns: undefined
+      }
+      socio_remover_unidade: { Args: { p_socio: string; p_unidade: string }; Returns: undefined }
+      minhas_unidades: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; numero: string; nome: string | null; codigo: string | null; ativa: boolean }[]
+      }
+      trocar_minha_unidade: { Args: { p_unidade: string }; Returns: undefined }
       jornada_mover: {
         Args: { _unidade: string; _para: number; _origem?: string }
         Returns: undefined
