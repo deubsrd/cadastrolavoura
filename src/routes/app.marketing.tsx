@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,8 +19,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Loader2,
-  Sparkles,
-  Wand2,
   ImageIcon,
   Download,
   CalendarDays,
@@ -30,15 +27,6 @@ import {
   Trash2,
   CheckCircle2,
 } from "lucide-react";
-import {
-  AnuncioTemplate,
-  escolherLogo,
-  exportarPng,
-  type AnuncioTemplateProps,
-} from "@/components/marketing/AnuncioTemplate";
-import logoEscura from "@/assets/lavoura-logo-escura.svg";
-import logoBranca from "@/assets/lavoura-logo-branca.svg";
-import heic2any from "heic2any";
 import { Link2 } from "lucide-react";
 import { LinkEditor } from "@/components/unidade/LinkEditor";
 import { Calendario2027Tab } from "@/components/marketing/Calendario2027Tab";
@@ -53,51 +41,6 @@ const PILLAR_LABEL: Record<string, string> = {
   gostar: "Gostar",
   confiar: "Confiar",
   comprar: "Comprar",
-};
-
-const SUGESTOES: { pilar: string; titulo: string; texto: string }[] = [
-  {
-    pilar: "conhecer",
-    titulo: "Apresentar a marca",
-    texto:
-      "Apresente a Lavoura pra quem ainda não conhece: como funciona o autosserviço e o que a unidade oferece.",
-  },
-  {
-    pilar: "gostar",
-    titulo: "Bastidores da unidade",
-    texto: "Mostre os bastidores da unidade: o ambiente, a equipe, um momento do dia a dia.",
-  },
-  {
-    pilar: "confiar",
-    titulo: "Depoimento ou resultado",
-    texto: "Compartilhe um depoimento de cliente ou um resultado que mostra a qualidade do serviço.",
-  },
-  {
-    pilar: "comprar",
-    titulo: "Chamada pra usar ou virar franqueado",
-    texto:
-      "Chame quem já conhece a Lavoura pra usar essa semana, ou quem tem interesse em virar franqueado.",
-  },
-];
-
-const PILLAR_ACCENT: Record<string, string> = {
-  comprar: "#e17c4c",
-  confiar: "#394f3e",
-  conhecer: "#5a7a61",
-  gostar: "#5a7a61",
-};
-
-type GeneratedPost = {
-  briefing_id: string;
-  post_id: string;
-  pillar: string;
-  tarja: string;
-  impacto: string;
-  subtitulo: string;
-  cta: string;
-  caption: string;
-  hashtags: string[];
-  image_url?: string;
 };
 
 async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> {
@@ -127,85 +70,9 @@ async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> 
   return data as T;
 }
 
-function mensagemDeErro(err: unknown, fallback: string): string {
-  if (err instanceof Error) return err.message;
-  if (typeof err === "string") return err;
-  if (err && typeof err === "object" && "message" in err && typeof err.message === "string") {
-    return err.message;
-  }
-  return fallback;
-}
-
-function dataUrlToBlob(dataUrl: string): Blob {  const [header, base64] = dataUrl.split(",");
-  const mime = header.match(/:(.*?);/)?.[1] ?? "image/png";
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
-
-/**
- * Monta o AnuncioTemplate fora da tela (não em display:none — precisa de
- * layout/paint de verdade pro html-to-image conseguir rasterizar), espera
- * fontes e a foto de fundo carregarem, exporta o PNG e desmonta.
- * Independente do ciclo de render do componente visível: monta sua própria
- * raiz React numa div solta, então não depende de timing de setState.
- */
-async function renderizarArtePng(props: AnuncioTemplateProps): Promise<string> {
-  const container = document.createElement("div");
-  container.style.position = "fixed";
-  container.style.left = "-9999px";
-  container.style.top = "0";
-  container.style.pointerEvents = "none";
-  document.body.appendChild(container);
-
-  const root = createRoot(container);
-  const nodeRef: { current: HTMLDivElement | null } = { current: null };
-
-  await new Promise<void>((resolve) => {
-    root.render(
-      <AnuncioTemplate
-        ref={(el) => {
-          nodeRef.current = el;
-        }}
-        {...props}
-      />,
-    );
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-  });
-
-  try {
-    if (document.fonts?.ready) {
-      await document.fonts.ready;
-    }
-    if (props.fotoSrc) {
-      const img = nodeRef.current?.querySelector("img");
-      if (img && !img.complete) {
-        await new Promise((resolve) => {
-          img.addEventListener("load", resolve, { once: true });
-          img.addEventListener("error", resolve, { once: true });
-        });
-      }
-    }
-
-    return await exportarPng(nodeRef.current!);
-  } finally {
-    root.unmount();
-    document.body.removeChild(container);
-  }
-}
-
 function MarketingPage() {
   const { unidadeId } = useFranqueado();
   const [activeTab, setActiveTab] = useState("link");
-  // Ponte entre a aba Calendário e a aba Gerar post: quando o franqueado
-  // clica em "Gerar este post" num item do calendário, guardamos aqui pra
-  // marcar aquele item como publicado assim que o post for gerado.
-  const [calendarioPendente, setCalendarioPendente] = useState<{
-    id: string;
-    tema: string;
-    pilar: string;
-  } | null>(null);
 
   return (
     <div className={
@@ -221,7 +88,7 @@ function MarketingPage() {
           <span className="lv-tarja">Marketing</span>
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          O link da sua unidade, posts para o Instagram, o calendário de 2027 e o que já foi publicado.
+          O link da sua unidade, o calendário de posts de 2027 e o que já foi publicado.
         </p>
       </div>
 
@@ -242,9 +109,6 @@ function MarketingPage() {
           <TabsTrigger value="link">
             <Link2 className="mr-1.5 h-4 w-4" /> Link da unidade
           </TabsTrigger>
-          <TabsTrigger value="gerar">
-            <Sparkles className="mr-1.5 h-4 w-4" /> Gerar post
-          </TabsTrigger>
           <TabsTrigger value="calendario2027">
             <CalendarDays className="mr-1.5 h-4 w-4" /> Calendário 2027
           </TabsTrigger>
@@ -264,294 +128,18 @@ function MarketingPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="gerar" className="mt-4">
-          <GerarPostTab
-            prefill={calendarioPendente}
-            onGerado={async () => {
-              if (calendarioPendente) {
-                await supabase
-                  .from("marketing_calendario")
-                  .update({ status: "publicado" })
-                  .eq("id", calendarioPendente.id);
-                setCalendarioPendente(null);
-              }
-            }}
-          />
-        </TabsContent>
-
         <TabsContent value="calendario2027" className="mt-4">
           <Calendario2027Tab unidadeId={unidadeId} />
         </TabsContent>
 
         <TabsContent value="calendario" className="mt-4">
-          <CalendarioTab
-            onGerarPost={(entry) => {
-              setCalendarioPendente(entry);
-              setActiveTab("gerar");
-            }}
-          />
+          <CalendarioTab />
         </TabsContent>
 
         <TabsContent value="historico" className="mt-4">
           <HistoricoTab />
         </TabsContent>
       </Tabs>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Aba: Gerar post
-// ---------------------------------------------------------------------------
-function GerarPostTab({
-  prefill,
-  onGerado,
-}: {
-  prefill: { id: string; tema: string; pilar: string } | null;
-  onGerado: () => void;
-}) {
-  const [briefing, setBriefing] = useState("");
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [caption, setCaption] = useState("");
-  const [loadingStep, setLoadingStep] = useState<"idle" | "gerando" | "refinando">("idle");
-  const [post, setPost] = useState<GeneratedPost | null>(null);
-  // Guarda a signed URL da foto original usada na última geração, pra
-  // "Refinar legenda" conseguir re-renderizar a arte com o mesmo fundo.
-  const [fotoUrlAtual, setFotoUrlAtual] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (prefill) setBriefing(prefill.tema);
-  }, [prefill]);
-
-  function sanitizeFileName(name: string): string {
-    const semAcentos = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    return semAcentos.replace(/[^a-zA-Z0-9._-]/g, "_");
-  }
-
-  /**
-   * Fotos de iPhone costumam vir em HEIC, que nenhum navegador além do
-   * Safari consegue exibir num <img> — isso quebrava a renderização da
-   * arte silenciosamente (a foto nunca carregava). Converte pra JPEG
-   * antes de tudo se detectar esse formato.
-   */
-  async function converterSeHeic(file: File): Promise<File> {
-    const isHeic = /\.hei[cf]$/i.test(file.name) || /^image\/hei[cf]$/i.test(file.type);
-    if (!isHeic) return file;
-
-    try {
-      const resultado = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
-      const blob = Array.isArray(resultado) ? resultado[0] : resultado;
-      const novoNome = file.name.replace(/\.hei[cf]$/i, ".jpg");
-      return new File([blob], novoNome, { type: "image/jpeg" });
-    } catch {
-      throw new Error(
-        "Não consegui converter essa foto (formato HEIC do iPhone). Tenta exportar como JPEG antes de enviar.",
-      );
-    }
-  }
-
-  async function uploadPhoto(): Promise<string | null> {
-    if (!photoFile) return null;
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) throw new Error("Não autenticado.");
-
-    const arquivo = await converterSeHeic(photoFile);
-    const path = `${user.id}/${Date.now()}-${sanitizeFileName(arquivo.name)}`;
-    const { error: uploadError } = await supabase.storage
-      .from("marketing-posts")
-      .upload(path, arquivo, { upsert: true });
-    if (uploadError) throw uploadError;
-
-    const { data, error: signedUrlError } = await supabase.storage
-      .from("marketing-posts")
-      .createSignedUrl(path, 60 * 60 * 24 * 7);
-    if (signedUrlError) throw signedUrlError;
-    return data.signedUrl;
-  }
-
-  async function gerarEUploadArte(gerado: GeneratedPost, photoUrl: string | null): Promise<string> {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) throw new Error("Não autenticado.");
-
-    const fundo = photoUrl ? "escuro-ou-foto" : "claro";
-    const logoSrc = escolherLogo(fundo, { escura: logoEscura, branca: logoBranca });
-    const accent = PILLAR_ACCENT[gerado.pillar] ?? "#e17c4c";
-
-    const dataUrl = await renderizarArtePng({
-      tarja: gerado.tarja,
-      impacto: gerado.impacto,
-      subtitulo: gerado.subtitulo,
-      cta: gerado.cta,
-      logoSrc,
-      fotoSrc: photoUrl ?? undefined,
-      accent,
-    });
-
-    const blob = dataUrlToBlob(dataUrl);
-    const path = `${user.id}/${gerado.post_id}.png`;
-    const { error: uploadError } = await supabase.storage
-      .from("marketing-posts")
-      .upload(path, blob, { contentType: "image/png", upsert: true });
-    if (uploadError) throw uploadError;
-
-    const final = await invoke<{ image_url: string }>("finalizar-arte", {
-      post_id: gerado.post_id,
-      image_path: path,
-    });
-    return final.image_url;
-  }
-
-  async function handleGerar() {
-    if (!briefing.trim()) return;
-    setLoadingStep("gerando");
-    try {
-      const photoUrl = await uploadPhoto();
-      const gerado = await invoke<GeneratedPost>("gerar-legenda", {
-        briefing_text: briefing,
-        photo_url: photoUrl,
-      });
-      const imageUrl = await gerarEUploadArte(gerado, photoUrl);
-      setPost({ ...gerado, image_url: imageUrl });
-      setCaption(gerado.caption);
-      setFotoUrlAtual(photoUrl);
-      await onGerado();
-    } catch (err) {
-      toast.error(mensagemDeErro(err, "Erro ao gerar o post."));
-    } finally {
-      setLoadingStep("idle");
-    }
-  }
-
-  async function handleRefinarLegenda() {
-    if (!post) return;
-    setLoadingStep("refinando");
-    try {
-      const gerado = await invoke<GeneratedPost>("gerar-legenda", {
-        briefing_text: briefing,
-        briefing_id: post.briefing_id,
-        post_id: post.post_id,
-      });
-      // A tarja/impacto/subtítulo podem ter mudado no refinamento — re-renderiza
-      // a arte (com a mesma foto de fundo original, se houver) pra não deixar
-      // o PNG com texto desatualizado.
-      const imageUrl = await gerarEUploadArte(gerado, fotoUrlAtual);
-      setPost({ ...post, ...gerado, image_url: imageUrl });
-      setCaption(gerado.caption);
-    } catch (err) {
-      toast.error(mensagemDeErro(err, "Erro ao refinar a legenda."));
-    } finally {
-      setLoadingStep("idle");
-    }
-  }
-
-  function handleBaixarPng() {
-    if (!post?.image_url) return;
-    window.open(post.image_url, "_blank");
-  }
-
-  function handleTrocarFoto() {
-    setPost(null);
-    setCaption("");
-    setFotoUrlAtual(null);
-    setPhotoFile(null);
-  }
-
-  return (
-    <div className="space-y-4">
-      {!post && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Novo post</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              {SUGESTOES.map((s) => (
-                <button
-                  key={s.titulo}
-                  type="button"
-                  onClick={() => setBriefing(s.texto)}
-                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
-                >
-                  {s.titulo}
-                </button>
-              ))}
-            </div>
-
-            <Textarea
-              placeholder="Conte o que você quer divulgar (ex: nova unidade, promoção, resultado do mês...)"
-              value={briefing}
-              onChange={(e) => setBriefing(e.target.value)}
-              rows={5}
-            />
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
-              className="text-sm text-muted-foreground"
-            />
-            <Button
-              onClick={handleGerar}
-              disabled={!briefing.trim() || loadingStep === "gerando"}
-              className="w-full sm:w-auto"
-            >
-              {loadingStep === "gerando" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="mr-2 h-4 w-4" />
-              )}
-              Gerar post
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {post && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Preview</CardTitle>
-            <Badge variant={post.pillar === "comprar" ? "default" : "secondary"}>
-              {PILLAR_LABEL[post.pillar] ?? post.pillar}
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {post.image_url ? (
-              <img
-                src={post.image_url}
-                alt="Arte gerada"
-                className="w-full rounded-lg border border-border"
-              />
-            ) : (
-              <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground">
-                <ImageIcon className="mr-2 h-5 w-5" /> Renderizando arte...
-              </div>
-            )}
-
-            <Textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={6} />
-
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={handleRefinarLegenda} disabled={loadingStep !== "idle"}>
-                {loadingStep === "refinando" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Wand2 className="mr-2 h-4 w-4" />
-                )}
-                Refinar legenda
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleTrocarFoto} disabled={loadingStep !== "idle"}>
-                Trocar foto
-              </Button>
-              <Button size="sm" onClick={handleBaixarPng} disabled={loadingStep !== "idle" || !post.image_url}>
-                <Download className="mr-2 h-4 w-4" />
-                Baixar PNG
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
@@ -567,11 +155,7 @@ type CalendarioEntry = {
   status: "planejado" | "publicado";
 };
 
-function CalendarioTab({
-  onGerarPost,
-}: {
-  onGerarPost: (entry: { id: string; tema: string; pilar: string }) => void;
-}) {
+function CalendarioTab() {
   const { socio } = useFranqueado();
   const [entries, setEntries] = useState<CalendarioEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -721,15 +305,6 @@ function CalendarioTab({
                       <>
                         <Button
                           size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            onGerarPost({ id: entry.id, tema: entry.tema, pilar: entry.pilar })
-                          }
-                        >
-                          Gerar este post
-                        </Button>
-                        <Button
-                          size="sm"
                           variant="ghost"
                           onClick={() => handleMarcarPublicado(entry.id)}
                         >
@@ -800,7 +375,7 @@ function HistoricoTab() {
   if (posts.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Nenhum post gerado ainda. Os posts que você criar na aba "Gerar post" aparecem aqui.
+        Nenhum post por aqui ainda.
       </p>
     );
   }
