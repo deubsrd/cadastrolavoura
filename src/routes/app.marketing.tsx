@@ -41,6 +41,7 @@ import logoBranca from "@/assets/lavoura-logo-branca.svg";
 import heic2any from "heic2any";
 import { Link2 } from "lucide-react";
 import { LinkEditor } from "@/components/unidade/LinkEditor";
+import { Calendario2027Tab } from "@/components/marketing/Calendario2027Tab";
 
 export const Route = createFileRoute("/app/marketing")({
   head: () => ({ meta: [{ title: "Marketing — Sistema Lavoura" }] }),
@@ -207,14 +208,20 @@ function MarketingPage() {
   } | null>(null);
 
   return (
-    <div className={activeTab === "link" ? "mx-auto max-w-5xl space-y-6" : "mx-auto max-w-2xl space-y-6"}>
+    <div className={
+        activeTab === "calendario2027"
+          ? "mx-auto max-w-6xl space-y-6"
+          : activeTab === "link"
+            ? "mx-auto max-w-5xl space-y-6"
+            : "mx-auto max-w-2xl space-y-6"
+      }>
       <div className="lv-rise">
         <p className="lv-kicker">Marketing da unidade</p>
         <h1 className="lv-title text-3xl md:text-4xl">
           <span className="lv-tarja">Marketing</span>
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          O link da sua unidade, posts para o Instagram, calendário editorial e o que já foi publicado.
+          O link da sua unidade, posts para o Instagram, o calendário de 2027 e o que já foi publicado.
         </p>
       </div>
 
@@ -226,8 +233,11 @@ function MarketingPage() {
           <TabsTrigger value="gerar">
             <Sparkles className="mr-1.5 h-4 w-4" /> Gerar post
           </TabsTrigger>
+          <TabsTrigger value="calendario2027">
+            <CalendarDays className="mr-1.5 h-4 w-4" /> Calendário 2027
+          </TabsTrigger>
           <TabsTrigger value="calendario">
-            <CalendarDays className="mr-1.5 h-4 w-4" /> Calendário
+            <CalendarDays className="mr-1.5 h-4 w-4" /> Minhas ideias
           </TabsTrigger>
           <TabsTrigger value="historico">
             <History className="mr-1.5 h-4 w-4" /> Histórico
@@ -255,6 +265,10 @@ function MarketingPage() {
               }
             }}
           />
+        </TabsContent>
+
+        <TabsContent value="calendario2027" className="mt-4">
+          <Calendario2027Tab unidadeId={unidadeId} />
         </TabsContent>
 
         <TabsContent value="calendario" className="mt-4">

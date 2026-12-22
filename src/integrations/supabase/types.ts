@@ -458,6 +458,8 @@ export type Database = {
           horario: string | null
           avaliacao_url: string | null
           foto_url: string | null
+          preco_ciclo: string | null
+          preco_terca: string | null
           botoes: Json
           publicado: boolean
           acessos: number
@@ -475,6 +477,8 @@ export type Database = {
           horario?: string | null
           avaliacao_url?: string | null
           foto_url?: string | null
+          preco_ciclo?: string | null
+          preco_terca?: string | null
           botoes?: Json
           publicado?: boolean
           acessos?: number
@@ -491,6 +495,8 @@ export type Database = {
           horario?: string | null
           avaliacao_url?: string | null
           foto_url?: string | null
+          preco_ciclo?: string | null
+          preco_terca?: string | null
           botoes?: Json
           publicado?: boolean
           acessos?: number
