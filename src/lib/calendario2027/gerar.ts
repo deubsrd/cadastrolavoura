@@ -1,6 +1,7 @@
 // Calendário de Marketing 2027: gera os 365 dias (4 postagens por dia, versões A e B)
 // a partir dos bancos de temas e dos dados da unidade.
 import { BANKS } from "./banks";
+import { CTAS, ROTEIROS } from "./roteiros";
 
 export type DadosUnidade = {
   unidade: string;
@@ -24,6 +25,9 @@ type Tema = {
   sub: string;
 };
 type Fixo = { tarja: string; imp: [string, string]; sub: string };
+/** Uma cena do Reels: o que filmar e o que falar. */
+export type Cena = { mostra: string; fala: string };
+export type Cta = { objetivo: string; fala: string; curto: string };
 export type TesteAB = { nome: string; a: string; b: string; textual: boolean };
 export type Estatico = { tarja: string; imp: [string, string]; sub: string };
 export type Dia = {
@@ -38,6 +42,10 @@ export type Dia = {
   ab: TesteAB;
   tema: string;
   reel: [string, string];
+  /** Miolo do Reels (3 cenas) das versões A e B. */
+  roteiro: [Cena[], Cena[]];
+  /** CTAs do dia: Reels, carrossel, estático 1 e estático 2. */
+  ctas: Cta[];
   car: [string, string];
   e1: Estatico;
   e2: Estatico;
@@ -63,6 +71,27 @@ const banco = Object.fromEntries(CHAVES.map((k) => [k, linhas(BANKS[k]).map(T)])
   Chave,
   Tema[]
 >;
+type Miolos = [Cena[], Cena[]];
+const miolos = (txt: string): Miolos[] =>
+  linhas(txt).map((r) => {
+    const cenas = r.slice(1).map((c) => {
+      const [mostra, fala] = c.split("::").map((x) => x.trim());
+      return { mostra, fala };
+    });
+    return [cenas.slice(0, 3), cenas.slice(3, 6)];
+  });
+const roteiros = Object.fromEntries(CHAVES.map((k) => [k, miolos(ROTEIROS[k])])) as Record<
+  Chave,
+  Miolos[]
+>;
+const roteirosSaz: Record<string, Miolos> = {};
+linhas(ROTEIROS.sazonal).forEach((r, i) => (roteirosSaz[r[0]] = miolos(ROTEIROS.sazonal)[i]));
+const ctas = Object.fromEntries(
+  Object.entries(CTAS).map(([k, v]) => [
+    k,
+    linhas(v).map((r): Cta => ({ objetivo: r[0], fala: r[1], curto: r[2] })),
+  ]),
+) as Record<keyof typeof CTAS, Cta[]>;
 const FIXO: Fixo[] = linhas(BANKS.fixo).map((r) => ({ tarja: r[0], imp: [r[1], r[2]], sub: r[3] }));
 const SAZ: Record<string, Tema & { nome: string; escopo: string }> = {};
 for (const r of linhas(BANKS.sazonal))
@@ -132,12 +161,21 @@ export function gerarAno(u: DadosUnidade): Dia[] {
       saz = null;
     let t: Tema;
     let uso = 0;
-    if (saz) t = saz;
-    else {
+    let rot: Miolos;
+    let lista: Cta[];
+    let giro = i;
+    if (saz) {
+      t = saz;
+      rot = roteirosSaz[saz.nome];
+      lista = /Rosa|Azul/.test(saz.nome) ? ctas.saude : ctas.sazonal;
+    } else {
       const n = cont[k] ?? 0;
       cont[k] = n + 1;
       t = banco[k][n % banco[k].length];
       uso = Math.floor(n / banco[k].length);
+      rot = roteiros[k][n % banco[k].length];
+      lista = ctas[k];
+      giro = n;
     }
     // Em terça que cai numa data comemorativa, o segundo estático lembra a Terça da Promo.
     const f = saz && d.getDay() === 2 ? FIXO[18] : FIXO[i % FIXO.length];
@@ -159,6 +197,8 @@ export function gerarAno(u: DadosUnidade): Dia[] {
       ab,
       tema: t.tema,
       reel: par(t.reel, uso),
+      roteiro: ab.textual ? rot : [rot[uso % 2], rot[uso % 2]],
+      ctas: [0, 1, 2, 3].map((x) => lista[(giro + x) % lista.length]),
       car: par(t.car, uso),
       e1: { tarja: t.tarja, imp: par(t.imp, uso), sub: t.sub },
       e2: { tarja: f.tarja, imp: par(f.imp, fuso), sub: f.sub },
@@ -169,18 +209,35 @@ export function gerarAno(u: DadosUnidade): Dia[] {
 
 export type Variacao = {
   fundo: "verde" | "branco" | null;
-  cta: string;
+  /** CTA que substitui a do dia quando ela é a variável do teste. */
+  cta: Cta | null;
   chip: string;
   nota: string;
 };
 
+const CTA_COMENTE: Cta = {
+  objetivo: "Engajar",
+  fala: "Comenta EU QUERO aqui embaixo que eu te explico tudo.",
+  curto: "Comenta EU QUERO!",
+};
+const CTA_WHATS: Cta = {
+  objetivo: "Vender",
+  fala: "Chama no WhatsApp agora e resolve essa roupa ainda hoje.",
+  curto: "Chama no WhatsApp!",
+};
+const CTA_VISITA: Cta = {
+  objetivo: "Usar",
+  fala: "Pega o cesto e vem pra {unidade}. A gente está aberto 24 horas.",
+  curto: "Traz o cesto e vem!",
+};
+
 /** O que muda entre A (v=0) e B (v=1) quando a variável do mês não é o texto. */
 export function variacao(d: Dia, v: 0 | 1, u: DadosUnidade): Variacao {
-  const o: Variacao = { fundo: null, cta: `Venha à ${u.unidade}`, chip: "", nota: "" };
+  const o: Variacao = { fundo: null, cta: null, chip: "", nota: "" };
   const a = v === 0;
   switch (d.ab.nome) {
     case "Chamada para ação":
-      o.cta = a ? "Comente AQUI que a gente responde" : `Chame no WhatsApp ${u.whatsapp}`;
+      o.cta = a ? CTA_COMENTE : CTA_WHATS;
       break;
     case "Fundo da arte":
       o.fundo = a ? "verde" : "branco";
@@ -195,24 +252,46 @@ export function variacao(d: Dia, v: 0 | 1, u: DadosUnidade): Variacao {
       o.nota = a ? "Legenda curta, até 3 linhas." : "Legenda longa, contando a história.";
       break;
     case "Destino":
-      o.cta = a ? `Venha à ${u.unidade}` : `Chame no WhatsApp ${u.whatsapp}`;
+      o.cta = a ? CTA_VISITA : CTA_WHATS;
       break;
   }
   return o;
 }
 
-export function legendaBase(titulo: string, sub: string, u: DadosUnidade): string {
+/** CTA de uma peça do dia (0 Reels, 1 carrossel, 2 e 3 estáticos), já com os dados da unidade. */
+export function ctaDaPeca(d: Dia, peca: number, v: 0 | 1, u: DadosUnidade): Cta {
+  const c = variacao(d, v, u).cta ?? d.ctas[peca];
+  const curto = /WhatsApp/.test(c.curto) && u.whatsapp ? `WhatsApp ${u.whatsapp}` : c.curto;
+  return { objetivo: c.objetivo, fala: preencher(c.fala, u), curto };
+}
+
+/** Roteiro completo do Reels em texto, para copiar e gravar. */
+export function roteiroTexto(d: Dia, v: 0 | 1, u: DadosUnidade): string {
+  const cta = ctaDaPeca(d, 0, v, u);
+  return [
+    `GANCHO (0 a 3 s)\n${preencher(d.reel[v], u)}`,
+    ...d.roteiro[v].map(
+      (c, i) => `CENA ${i + 1}\n[Mostre: ${preencher(c.mostra, u)}]\n${preencher(c.fala, u)}`,
+    ),
+    `CTA (${cta.objetivo.toLowerCase()})\n${cta.fala}\n[Texto na tela: ${cta.curto}]`,
+  ].join("\n\n");
+}
+
+export function legendaBase(titulo: string, sub: string, cta: string, u: DadosUnidade): string {
   return [
     preencher(titulo, u),
     "",
     preencher(sub, u),
     "",
-    `📍 ${u.unidade}: ${u.endereco}`,
-    `📲 ${u.whatsapp}`,
+    `👉 ${cta}`,
+    "",
+    u.endereco ? `📍 ${u.unidade}: ${u.endereco}` : "",
+    u.whatsapp ? `📲 ${u.whatsapp}` : "",
     u.instagram,
   ]
     .filter((l, i, arr) => l !== "" || arr[i - 1] !== "")
-    .join("\n");
+    .join("\n")
+    .trim();
 }
 
 export const COLUNAS = [
@@ -257,8 +336,10 @@ export function linhaDoDia(d: Dia, u: DadosUnidade): string[] {
 /** Planilha em CSV (separador ";" e BOM, para abrir direto no Excel em português). */
 export function calendarioCsv(dias: Dia[], u: DadosUnidade): string {
   const cel = (s: string) => `"${s.replace(/"/g, '""')}"`;
-  const corpo = [COLUNAS, ...dias.map((d) => linhaDoDia(d, u))]
-    .map((l) => l.map(cel).join(";"))
-    .join("\r\n");
+  const linhasCsv = [
+    [...COLUNAS, "Roteiro Reels A", "Roteiro Reels B"],
+    ...dias.map((d) => [...linhaDoDia(d, u), roteiroTexto(d, 0, u), roteiroTexto(d, 1, u)]),
+  ];
+  const corpo = linhasCsv.map((l) => l.map(cel).join(";")).join("\r\n");
   return "\uFEFF" + corpo;
 }

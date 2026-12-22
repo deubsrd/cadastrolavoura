@@ -90,7 +90,7 @@ Aplicativo | Veja pelo celular se tem máquina livre | O app que mostra as máqu
 Cashback | Aqui cada lavagem devolve um pouco | 5% de volta em toda lavagem | Como funciona o cashback da Lavoura | Juntou saldo? Veja como usar | CASHBACK | 5%! | DE VOLTA! | Acumule em cada ciclo e use nas próximas visitas.
 Ambiente | Parece cafeteria, mas é lavanderia | Tour pela {unidade} | Conheça a {unidade} por dentro | Cada detalhe pensado pra você ficar bem | VEM CONHECER | A {unidade}! | POR DENTRO! | {endereco}.
 Máquinas | As máquinas que cuidam da sua roupa | Lavadoras e secadoras profissionais | Por dentro das máquinas da Lavoura | Lavadora de casa x lavadora profissional | MÁQUINAS | PROFISSIONAIS! | DE VERDADE! | Lavadoras e secadoras de grande capacidade.
-Poltronas e conforto | Esperar a roupa nunca foi tão confortável | Sente, relaxe e deixe a máquina trabalhar | O que fazer enquanto espera | Conforto em cada canto da {unidade} | ENQUANTO LAVA | RELAXE! | SENTE AQUI! | Poltronas, TV e ar-condicionado pra você.`,
+Poltronas e conforto | Esperar a roupa nunca foi tão confortável | Sente, relaxe e deixe a máquina trabalhar | O que fazer enquanto espera | Conforto em cada canto da {unidade} | ENQUANTO LAVA | RELAXE! | SENTE AQUI! | Poltronas, TV e internet pra você.`,
 
   // Sexta: delivery (fundo de funil) — só aparece se a unidade tem delivery
   sex: `Como pedir delivery | Como pedir o Lavoura Delivery em 1 minuto | A gente busca, lava e devolve | Como pedir delivery: passo a passo | Lavoura Delivery: tudo que você precisa saber | COMO PEDIR | DELIVERY! | EM 1 MIN! | Chame no WhatsApp {whatsapp}.

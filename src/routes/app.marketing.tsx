@@ -225,8 +225,20 @@ function MarketingPage() {
         </p>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex-wrap">
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => {
+          setActiveTab(v);
+          // No celular as abas rolam para o lado: centraliza a escolhida.
+          requestAnimationFrame(() => {
+            const faixa = document.querySelector<HTMLElement>(".mkt-abas");
+            const on = faixa?.querySelector<HTMLElement>("[data-state=active]");
+            if (faixa && on)
+              faixa.scrollLeft += on.getBoundingClientRect().left - faixa.getBoundingClientRect().left - 40;
+          });
+        }}
+      >
+        <TabsList className="mkt-abas">
           <TabsTrigger value="link">
             <Link2 className="mr-1.5 h-4 w-4" /> Link da unidade
           </TabsTrigger>

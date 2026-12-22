@@ -2,10 +2,12 @@
  * Calendário de Marketing 2027 (aba Marketing do franqueado).
  *
  * 4 postagens por dia (Reels, carrossel e 2 estáticos), cada uma em versão A e B,
- * já preenchidas com os dados da unidade. Visões: Hoje, Mês e Ano, com exportação
- * do mês ou do ano inteiro em planilha.
+ * já preenchidas com os dados da unidade. Visões: Dia, Mês e Ano, com exportação
+ * do mês ou do ano inteiro em planilha. Mobile first, na identidade do site da
+ * franquia (estilos .c27-* em src/styles.css).
  */
 import {
+  Fragment,
   forwardRef,
   useEffect,
   useLayoutEffect,
@@ -13,10 +15,13 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
 import {
+  CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -25,13 +30,12 @@ import {
   ImageIcon,
   Loader2,
   Save,
-  X,
+  Store,
+  Type,
+  Video,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { exportarPng } from "@/components/marketing/AnuncioTemplate";
 import logoEscura from "@/assets/lavoura-logo-escura.svg";
 import logoBranca from "@/assets/lavoura-logo-branca.svg";
@@ -41,10 +45,12 @@ import {
   MESES,
   TESTES,
   calendarioCsv,
+  ctaDaPeca,
   gerarAno,
   legendaBase,
   linhaDoDia,
   preencher,
+  roteiroTexto,
   variacao,
   type DadosUnidade,
   type Dia,
@@ -281,69 +287,93 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
 );
 ArteCheia.displayName = "ArteCheia";
 
-/** Mostra a arte reduzida para caber no cartão, com botão de baixar em PNG. */
-function Arte(props: ArteProps & { arquivo: string }) {
-  const { arquivo, ...arte } = props;
+/** Renderiza a arte em tamanho real, fora da tela, e devolve o PNG. */
+async function gerarPng(arte: ArteProps): Promise<string> {
+  const container = document.createElement("div");
+  container.style.cssText = "position:fixed;left:-9999px;top:0;pointer-events:none";
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const alvo: { el: HTMLDivElement | null } = { el: null };
+  try {
+    await new Promise<void>((ok) => {
+      root.render(<ArteCheia ref={(el) => void (alvo.el = el)} {...arte} />);
+      requestAnimationFrame(() => requestAnimationFrame(() => ok()));
+    });
+    if (document.fonts?.ready) await document.fonts.ready;
+    await Promise.all(
+      Array.from(alvo.el?.querySelectorAll("img") ?? []).map((img) =>
+        img.complete
+          ? null
+          : new Promise((ok) => {
+              img.addEventListener("load", ok, { once: true });
+              img.addEventListener("error", ok, { once: true });
+            }),
+      ),
+    );
+    return await exportarPng(alvo.el!);
+  } finally {
+    root.unmount();
+    document.body.removeChild(container);
+  }
+}
+
+/** No celular abre o compartilhamento (Instagram, galeria); se não der, baixa o arquivo. */
+async function entregarPng(dataUrl: string, nome: string) {
+  const [cab, b64] = dataUrl.split(",");
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const tipo = cab.match(/data:(.*?);/)?.[1] ?? "image/png";
+  const arquivo = new File([bytes], nome, { type: tipo });
+  const toque = window.matchMedia("(pointer: coarse)").matches;
+  if (toque && navigator.canShare?.({ files: [arquivo] })) {
+    try {
+      await navigator.share({ files: [arquivo] });
+      return;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+    }
+  }
+  baixarArquivo(nome, arquivo);
+}
+
+function baixarArquivo(nome: string, conteudo: Blob) {
+  const url = URL.createObjectURL(conteudo);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Mostra a arte reduzida para caber no cartão, com botão de salvar em PNG. */
+function Arte({ arquivo, rotulo, ...arte }: ArteProps & { arquivo: string; rotulo: string }) {
   const caixa = useRef<HTMLDivElement>(null);
-  const [escala, setEscala] = useState(0.25);
-  const [baixando, setBaixando] = useState(false);
+  const [escala, setEscala] = useState(0.3);
+  const [salvando, setSalvando] = useState(false);
 
   useLayoutEffect(() => {
     const el = caixa.current;
     if (!el) return;
-    const medir = () => setEscala(el.clientWidth / 1080);
+    const medir = () => el.clientWidth && setEscala(el.clientWidth / 1080);
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  async function baixar() {
-    setBaixando(true);
-    const container = document.createElement("div");
-    container.style.cssText = "position:fixed;left:-9999px;top:0;pointer-events:none";
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    const alvo: { el: HTMLDivElement | null } = { el: null };
+  async function salvar() {
+    setSalvando(true);
     try {
-      await new Promise<void>((ok) => {
-        root.render(<ArteCheia ref={(el) => void (alvo.el = el)} {...arte} />);
-        requestAnimationFrame(() => requestAnimationFrame(() => ok()));
-      });
-      if (document.fonts?.ready) await document.fonts.ready;
-      await Promise.all(
-        Array.from(alvo.el?.querySelectorAll("img") ?? []).map((img) =>
-          img.complete
-            ? null
-            : new Promise(
-                (ok) => (
-                  img.addEventListener("load", ok, { once: true }),
-                  img.addEventListener("error", ok, { once: true })
-                ),
-              ),
-        ),
-      );
-      const url = await exportarPng(alvo.el!);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${arquivo}.png`;
-      a.click();
+      await entregarPng(await gerarPng(arte), `${arquivo}.png`);
     } catch {
       toast.error("Não foi possível gerar a imagem. Tente trocar a foto.");
     } finally {
-      root.unmount();
-      document.body.removeChild(container);
-      setBaixando(false);
+      setSalvando(false);
     }
   }
 
   return (
-    <div>
-      <div
-        ref={caixa}
-        className="overflow-hidden rounded-xl border"
-        style={{ aspectRatio: "4 / 5" }}
-      >
+    <div className="c27-arte">
+      <div ref={caixa} className="c27-arte-cx">
         <div
           style={{
             width: 1080,
@@ -355,77 +385,84 @@ function Arte(props: ArteProps & { arquivo: string }) {
           <ArteCheia {...arte} />
         </div>
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        className="mt-2 w-full"
-        onClick={baixar}
-        disabled={baixando}
-      >
-        {baixando ? (
-          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <Download className="mr-1 h-3.5 w-3.5" />
-        )}{" "}
-        Baixar PNG
-      </Button>
+      <button type="button" className="c27-btn" onClick={salvar} disabled={salvando}>
+        {salvando ? <Loader2 className="animate-spin" /> : <Download />}
+        {salvando ? "Gerando..." : rotulo}
+      </button>
     </div>
+  );
+}
+
+function BotaoCopiar({
+  texto,
+  rotulo,
+  aviso,
+  destaque,
+}: {
+  texto: string;
+  rotulo: string;
+  aviso: string;
+  destaque?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={destaque ? "c27-btn" : "c27-btn c27-btn-2"}
+      onClick={() =>
+        navigator.clipboard.writeText(texto).then(
+          () => toast.success(aviso),
+          () => toast.error("Não foi possível copiar"),
+        )
+      }
+    >
+      <Copy /> {rotulo}
+    </button>
   );
 }
 
 function Legenda({ texto }: { texto: string }) {
   return (
-    <details className="mt-2 text-sm">
-      <summary className="cursor-pointer font-bold text-muted-foreground">Legenda base</summary>
-      <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-muted p-3 font-sans text-sm">
-        {texto}
-      </pre>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          navigator.clipboard.writeText(texto).then(
-            () => toast.success("Legenda copiada"),
-            () => toast.error("Não foi possível copiar"),
-          )
-        }
-      >
-        <Copy className="mr-1 h-3.5 w-3.5" /> Copiar legenda
-      </Button>
-    </details>
+    <div className="c27-leg">
+      <details>
+        <summary>
+          Ver legenda <ChevronDown />
+        </summary>
+        <pre>{texto}</pre>
+      </details>
+      <BotaoCopiar texto={texto} rotulo="Copiar legenda" aviso="Legenda copiada" />
+    </div>
   );
 }
 
 function Peca({
+  n,
   titulo,
   tipo,
-  a,
-  b,
+  render,
 }: {
+  n: number;
   titulo: string;
   tipo: string;
-  a: React.ReactNode;
-  b: React.ReactNode;
+  render: (v: 0 | 1) => ReactNode;
 }) {
   return (
-    <article className="min-w-0 rounded-2xl border bg-card p-4">
-      <header className="mb-3 flex items-center justify-between">
-        <h3 className="text-lg font-black">{titulo}</h3>
-        <Badge variant="outline">{tipo}</Badge>
+    <article className="c27-peca">
+      <header>
+        <div>
+          <small>{tipo}</small>
+          <h3>{titulo}</h3>
+        </div>
+        <span className="c27-n" aria-hidden="true">
+          0{n}
+        </span>
       </header>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="min-w-0">
-          <p className="mb-1.5 text-xs font-black uppercase tracking-widest text-[#2a4235] dark:text-emerald-300">
-            Versão A
-          </p>
-          {a}
-        </div>
-        <div className="min-w-0">
-          <p className="mb-1.5 text-xs font-black uppercase tracking-widest text-[#e17c4c]">
-            Versão B
-          </p>
-          {b}
-        </div>
+      <div className="c27-vers">
+        {([0, 1] as const).map((v) => (
+          <div key={v} className="c27-ver" data-v={v}>
+            <p className="c27-ver-t">Versão {v ? "B" : "A"}</p>
+            {render(v)}
+          </div>
+        ))}
       </div>
     </article>
   );
@@ -434,7 +471,12 @@ function Peca({
 // ---------------------------------------------------------------------------
 // Aba
 // ---------------------------------------------------------------------------
-type Visao = "hoje" | "mes" | "ano";
+type Visao = "dia" | "mes" | "ano";
+const VISOES: [Visao, string][] = [
+  ["dia", "Dia"],
+  ["mes", "Mês"],
+  ["ano", "Ano"],
+];
 
 function hojeEm2027(): string {
   const h = new Date();
@@ -442,13 +484,34 @@ function hojeEm2027(): string {
   return `2027-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
 }
 
-function baixarCsv(nome: string, conteudo: string) {
-  const url = URL.createObjectURL(new Blob([conteudo], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+/** Título no padrão da marca: tarja verde + palavra laranja com contorno. */
+function Titulo({ tarja, imp }: { tarja: string; imp: string }) {
+  return (
+    <h2 className="c27-ttl">
+      <span className="c27-tarja">{tarja}</span>
+      <br />
+      <span className="c27-imp">{imp}</span>
+    </h2>
+  );
+}
+
+function Bolhas() {
+  return (
+    <div className="lvh-bolhas" aria-hidden="true">
+      {Array.from({ length: 9 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${(i * 37) % 100}%`,
+            width: 14 + ((i * 13) % 30),
+            height: 14 + ((i * 13) % 30),
+            animationDuration: `${12 + ((i * 7) % 9)}s`,
+            animationDelay: `${-((i * 3.1) % 12)}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
@@ -456,11 +519,12 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
-  const [visao, setVisao] = useState<Visao>("hoje");
+  const [visao, setVisao] = useState<Visao>("dia");
   const [data, setData] = useState(hojeEm2027);
   const [mes, setMes] = useState(() => Number(hojeEm2027().slice(5, 7)) - 1);
-  const [mesAno, setMesAno] = useState(-1);
   const [foto, setFoto] = useState<string | null>(null);
+  const [gaveta, setGaveta] = useState<"unidade" | "exportar" | null>(null);
+  const topo = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!unidadeId) {
@@ -498,6 +562,7 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
 
   const ano = useMemo(() => gerarAno(u), [u]);
   const dia = ano.find((d) => d.iso === data) ?? ano[0];
+  const faltaDado = !u.endereco || !u.whatsapp || !u.instagram;
 
   const set = (k: keyof DadosUnidade, v: string) => {
     setU((x) => ({ ...x, [k]: v }));
@@ -522,7 +587,8 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
     setSalvando(false);
     if (error) return toast.error(error.message);
     setAlterado(false);
-    toast.success("Dados da unidade salvos. Eles já valem para todas as postagens.");
+    setGaveta(null);
+    toast.success("Dados salvos. Eles já valem para todas as postagens.");
   }
 
   function exportar(m: number) {
@@ -531,299 +597,268 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
       m < 0
         ? "calendario-lavoura-2027.csv"
         : `calendario-lavoura-2027-${String(m + 1).padStart(2, "0")}-${MESES[m].toLowerCase()}.csv`;
-    baixarCsv(nome, calendarioCsv(dias, u));
+    baixarArquivo(nome, new Blob([calendarioCsv(dias, u)], { type: "text/csv;charset=utf-8" }));
+    setGaveta(null);
     toast.success(
       m < 0 ? "Calendário do ano exportado" : `Calendário de ${MESES[m].toLowerCase()} exportado`,
     );
   }
 
+  function irPara(iso: string) {
+    setData(iso);
+    setMes(Number(iso.slice(5, 7)) - 1);
+  }
+
+  function abrirDia(iso: string) {
+    irPara(iso);
+    setVisao("dia");
+    topo.current?.scrollIntoView({ block: "start" });
+  }
+
   function passo(n: number) {
     const i = ano.findIndex((d) => d.iso === data) + n;
-    setData(ano[(i + ano.length) % ano.length].iso);
+    irPara(ano[(i + ano.length) % ano.length].iso);
   }
 
   if (carregando) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Carregando o calendário...
+      <div className="c27 c27-carrega">
+        <span className="lv-loader" aria-label="Carregando o calendário" />
       </div>
     );
   }
 
-  const campo = (k: keyof DadosUnidade, rotulo: string, placeholder: string) => (
-    <div>
-      <Label className="mb-1.5 block text-xs font-bold">{rotulo}</Label>
-      <Input
+  const campo = (
+    k: keyof DadosUnidade,
+    rotulo: string,
+    placeholder: string,
+    inputMode?: "tel" | "text",
+  ) => (
+    <label className="c27-campo">
+      <span>{rotulo}</span>
+      <input
         value={u[k] as string}
         onChange={(e) => set(k, e.target.value)}
         placeholder={placeholder}
+        inputMode={inputMode}
       />
-    </div>
+    </label>
   );
 
   return (
-    <div className="space-y-5">
-      {/* Dados da unidade */}
-      <details className="rounded-2xl border bg-card p-4" open={!u.endereco || !u.whatsapp}>
-        <summary className="cursor-pointer text-sm font-black">
-          Dados da unidade (preencha uma vez, vale para todas as postagens)
-        </summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {campo("unidade", "Nome da unidade", "Lavoura Caimbé")}
-          {campo("endereco", "Endereço", "Av. Gen. Ataíde Teive, 4412, Caimbé")}
-          {campo("whatsapp", "WhatsApp", "(95) 99999-9999")}
-          {campo("instagram", "Instagram", "@lavouracaimbebv")}
-          {campo("preco", "Preço do ciclo", "R$ 16,90")}
-          {campo("preco_terca", "Preço na terça", "R$ 13,90")}
+    <div className="c27" ref={topo}>
+      <Bolhas />
+      <div className="c27-in">
+        <div className="c27-acoes">
+          <button type="button" onClick={() => setGaveta("unidade")}>
+            <Store />
+            <span>
+              <b>{u.unidade}</b>
+              <small>{faltaDado ? "Complete os dados" : "Dados da unidade"}</small>
+            </span>
+            {faltaDado && <i className="c27-alerta" aria-hidden="true" />}
+          </button>
+          <button type="button" onClick={() => setGaveta("exportar")}>
+            <FileSpreadsheet />
+            <span>
+              <b>Exportar</b>
+              <small>Mês ou ano</small>
+            </span>
+          </button>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button size="sm" onClick={salvar} disabled={!unidadeId || salvando || !alterado}>
-            {salvando ? (
-              <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="mr-1 h-3.5 w-3.5" />
-            )}{" "}
-            Salvar dados
-          </Button>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold">
-            <ImageIcon className="h-3.5 w-3.5" />{" "}
-            {foto ? "Trocar foto das artes" : "Usar uma foto nas artes"}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) setFoto(URL.createObjectURL(f));
-                e.target.value = "";
-              }}
-            />
-          </label>
-          {foto && (
-            <Button variant="ghost" size="sm" onClick={() => setFoto(null)}>
-              <X className="mr-1 h-3.5 w-3.5" /> Sem foto
-            </Button>
-          )}
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {u.bairro ? `${u.bairro}, ` : ""}
-          {u.cidade} ·{" "}
-          {u.delivery ? "com delivery" : "sem delivery (a sexta mostra o fim de semana na unidade)"}
-          . Bairro, cidade e delivery vêm do cadastro da unidade. A foto escolhida aqui vale
-          enquanto esta tela estiver aberta.
-        </p>
-      </details>
 
-      {/* Visões e exportação */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1.5">
-          {(["hoje", "mes", "ano"] as Visao[]).map((v) => (
-            <Button
-              key={v}
-              size="sm"
-              variant={visao === v ? "default" : "outline"}
-              onClick={() => {
-                if (v === "mes") setMes(dia.mes);
-                setVisao(v);
-              }}
-            >
-              {v === "hoje" ? "Hoje" : v === "mes" ? "Mês" : "Ano inteiro"}
-            </Button>
+        <div className="c27-seg" role="group" aria-label="Visão do calendário">
+          {VISOES.map(([v, nome]) => (
+            <button key={v} type="button" aria-pressed={visao === v} onClick={() => setVisao(v)}>
+              {nome}
+            </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              exportar(
-                visao === "hoje" ? dia.mes : visao === "mes" ? mes : mesAno < 0 ? dia.mes : mesAno,
-              )
-            }
-          >
-            <FileSpreadsheet className="mr-1 h-3.5 w-3.5" /> Exportar mês
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => exportar(-1)}>
-            <FileSpreadsheet className="mr-1 h-3.5 w-3.5" /> Exportar ano
-          </Button>
-        </div>
+
+        {visao === "dia" && (
+          <VistaDia dia={dia} ano={ano} u={u} foto={foto} onPasso={passo} onDia={irPara} />
+        )}
+        {visao === "mes" && (
+          <VistaMes mes={mes} ano={ano} data={data} onMes={setMes} onDia={abrirDia} />
+        )}
+        {visao === "ano" && <VistaAno ano={ano} u={u} mesInicial={mes} onDia={abrirDia} />}
       </div>
 
-      {visao === "hoje" && <VistaDia dia={dia} u={u} foto={foto} onPasso={passo} />}
-
-      {visao === "mes" && (
-        <div>
-          <div className="mb-3 flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Mês anterior"
-              onClick={() => setMes((m) => (m + 11) % 12)}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <div className="flex-1">
-              <h2 className="text-xl font-black">{MESES[mes]} de 2027</h2>
-              <p className="text-sm text-muted-foreground">
-                Teste A/B do mês: {TESTES[mes].nome.toLowerCase()} ({TESTES[mes].a.toLowerCase()} ×{" "}
-                {TESTES[mes].b.toLowerCase()}). Toque num dia para abrir as 4 postagens.
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Próximo mês"
-              onClick={() => setMes((m) => (m + 1) % 12)}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {DIAS_SEMANA.map((n) => (
-              <div
-                key={n}
-                className="text-center text-xs font-black uppercase text-muted-foreground"
-              >
-                {n.slice(0, 3)}
-              </div>
-            ))}
-            {Array.from({ length: ano.filter((d) => d.mes === mes)[0].dow }).map((_, i) => (
-              <div key={`v${i}`} />
-            ))}
-            {ano
-              .filter((d) => d.mes === mes)
-              .map((d) => (
-                <button
-                  key={d.iso}
-                  type="button"
-                  onClick={() => {
-                    setData(d.iso);
-                    setVisao("hoje");
-                  }}
-                  className={`flex min-h-[72px] flex-col gap-0.5 overflow-hidden rounded-xl border p-1.5 text-left sm:min-h-[92px] sm:p-2 ${
-                    d.sazonal ? "border-[#e17c4c] bg-[#e17c4c]/10" : "bg-card"
-                  }`}
-                >
-                  <b className="text-sm">{d.dia}</b>
-                  <span className="text-[10px] font-bold leading-tight sm:text-xs">
-                    {d.sazonal || d.tema}
+      <Drawer open={gaveta !== null} onOpenChange={(o) => !o && setGaveta(null)}>
+        <DrawerContent className="c27-gaveta">
+          <div className="c27-gaveta-in">
+            {gaveta === "exportar" ? (
+              <>
+                <DrawerTitle className="c27-gaveta-t">Exportar calendário</DrawerTitle>
+                <DrawerDescription className="c27-gaveta-d">
+                  Planilha com as postagens e os roteiros dos Reels, já com os dados da sua unidade.
+                  Abre no Excel e no Google Planilhas.
+                </DrawerDescription>
+                <button type="button" className="lvh-btn lvh-btn-on" onClick={() => exportar(mes)}>
+                  <span className="lvh-ico">
+                    <CalendarDays className="h-5 w-5" />
                   </span>
-                  <i className="mt-auto hidden text-[11px] not-italic text-muted-foreground sm:block">
-                    {d.pilar}
-                  </i>
+                  <span className="lvh-txt">
+                    <b>{MESES[mes]} de 2027</b>
+                    <small>{ano.filter((d) => d.mes === mes).length} dias</small>
+                  </span>
+                  <Download className="h-5 w-5" />
                 </button>
-              ))}
+                <button type="button" className="lvh-btn" onClick={() => exportar(-1)}>
+                  <span className="lvh-ico">
+                    <FileSpreadsheet className="h-5 w-5" />
+                  </span>
+                  <span className="lvh-txt">
+                    <b>Ano inteiro</b>
+                    <small>365 dias</small>
+                  </span>
+                  <Download className="h-5 w-5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <DrawerTitle className="c27-gaveta-t">Dados da unidade</DrawerTitle>
+                <DrawerDescription className="c27-gaveta-d">
+                  Preencha uma vez: vale para todas as artes e legendas do ano.
+                </DrawerDescription>
+                <div className="c27-campos">
+                  {campo("unidade", "Nome da unidade", "Lavoura Caimbé")}
+                  {campo("endereco", "Endereço", "Av. Gen. Ataíde Teive, 4412, Caimbé")}
+                  {campo("whatsapp", "WhatsApp", "(95) 99999-9999", "tel")}
+                  {campo("instagram", "Instagram", "@lavouracaimbebv")}
+                  {campo("preco", "Preço do ciclo", "R$ 16,90")}
+                  {campo("preco_terca", "Preço na terça", "R$ 13,90")}
+                </div>
+                <div className="c27-foto">
+                  {foto ? <img src={foto} alt="Foto usada nas artes" /> : <ImageIcon />}
+                  <div>
+                    <b>Foto das artes</b>
+                    <small>Vale enquanto esta tela estiver aberta.</small>
+                    <div className="c27-foto-b">
+                      <label>
+                        {foto ? "Trocar" : "Escolher foto"}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) setFoto(URL.createObjectURL(f));
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {foto && (
+                        <button type="button" onClick={() => setFoto(null)}>
+                          Remover
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <p className="c27-gaveta-d">
+                  {[u.bairro, u.cidade].filter(Boolean).join(", ")} ·{" "}
+                  {u.delivery ? "com delivery" : "sem delivery"}. Esses dados vêm do cadastro da
+                  unidade.
+                </p>
+                <button
+                  type="button"
+                  className="c27-btn"
+                  onClick={salvar}
+                  disabled={!unidadeId || salvando || !alterado}
+                >
+                  {salvando ? <Loader2 className="animate-spin" /> : <Save />}
+                  {alterado || !unidadeId ? "Salvar dados" : "Dados salvos"}
+                </button>
+              </>
+            )}
           </div>
-        </div>
-      )}
-
-      {visao === "ano" && (
-        <div>
-          <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-            <Label htmlFor="c27-mes" className="font-bold">
-              Mostrar
-            </Label>
-            <select
-              id="c27-mes"
-              className="rounded-md border bg-background px-3 py-1.5"
-              value={mesAno}
-              onChange={(e) => setMesAno(Number(e.target.value))}
-            >
-              <option value={-1}>O ano inteiro</option>
-              {MESES.map((n, i) => (
-                <option key={n} value={i}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <span className="text-muted-foreground">
-              {(mesAno < 0 ? ano : ano.filter((d) => d.mes === mesAno)).length} dias ·{" "}
-              {(mesAno < 0 ? ano : ano.filter((d) => d.mes === mesAno)).length * 8} peças (4
-              postagens × versões A e B)
-            </span>
-          </div>
-          <div className="max-h-[75vh] overflow-auto rounded-2xl border bg-card">
-            <table className="min-w-[2200px] border-collapse text-[13px]">
-              <thead>
-                <tr>
-                  {COLUNAS.map((c) => (
-                    <th
-                      key={c}
-                      className="sticky top-0 whitespace-nowrap bg-[#2a4235] px-2.5 py-2 text-left text-[#fdfdfd]"
-                    >
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {(mesAno < 0 ? ano : ano.filter((d) => d.mes === mesAno)).map((d) => (
-                  <tr
-                    key={d.iso}
-                    className={`cursor-pointer ${d.sazonal ? "bg-[#e17c4c]/10" : ""}`}
-                    onClick={() => {
-                      setData(d.iso);
-                      setVisao("hoje");
-                    }}
-                  >
-                    {linhaDoDia(d, u).map((c, i) => (
-                      <td
-                        key={i}
-                        className={`border-b px-2.5 py-2 align-top ${i < 2 ? "whitespace-nowrap font-bold" : ""}`}
-                      >
-                        {c}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
 
+// ---------------------------------------------------------------------------
+// Visão do dia
+// ---------------------------------------------------------------------------
 function VistaDia({
   dia: d,
+  ano,
   u,
   foto,
   onPasso,
+  onDia,
 }: {
   dia: Dia;
+  ano: Dia[];
   u: DadosUnidade;
   foto: string | null;
   onPasso: (n: number) => void;
+  onDia: (iso: string) => void;
 }) {
+  const [versao, setVersao] = useState<0 | 1>(0);
+  const faixa = useRef<HTMLDivElement>(null);
+
+  // Mantém o dia escolhido no centro da faixa, sem mexer na rolagem da página.
+  useLayoutEffect(() => {
+    const el = faixa.current;
+    const on = el?.querySelector<HTMLElement>("[aria-current]");
+    if (el && on) el.scrollLeft = on.offsetLeft - el.clientWidth / 2 + on.clientWidth / 2;
+  }, [d.iso]);
+
   const V = [variacao(d, 0, u), variacao(d, 1, u)] as const;
   const rodape = `${u.unidade}${u.endereco ? ` · ${u.endereco}` : ""}`;
-  const slug = d.iso;
+  const letra = (v: 0 | 1) => (v ? "B" : "A");
+  const nota = (v: 0 | 1) => V[v].nota && <p className="c27-nota">{V[v].nota}</p>;
 
-  const reel = (v: 0 | 1) => (
-    <>
-      <p className="mb-2 text-base font-extrabold">“{preencher(d.reel[v], u)}”</p>
-      <ol className="list-decimal space-y-0.5 pl-5 text-sm text-muted-foreground">
-        <li>
-          <b>Gancho (0 a 3 s):</b> a frase acima, falada olhando pra câmera.
-        </li>
-        <li>
-          <b>Miolo:</b> {d.tema} mostrado em 3 cenas da {u.unidade}.
-        </li>
-        <li>
-          <b>CTA:</b> {V[v].cta}.
-        </li>
-      </ol>
-      {V[v].nota && <p className="mt-2 text-xs italic text-muted-foreground">{V[v].nota}</p>}
-      <Legenda texto={legendaBase(d.reel[v], d.e1.sub, u)} />
-    </>
-  );
+  const reel = (v: 0 | 1) => {
+    const cta = ctaDaPeca(d, 0, v, u);
+    return (
+      <>
+        <ol className="c27-rot">
+          <li>
+            <small>Gancho · 0 a 3 s</small>
+            <p className="c27-gancho">“{preencher(d.reel[v], u)}”</p>
+          </li>
+          {d.roteiro[v].map((c, i) => (
+            <li key={i}>
+              <small>Cena {i + 1}</small>
+              <p className="c27-mostra">
+                <Video aria-label="Mostre" /> {preencher(c.mostra, u)}
+              </p>
+              <p className="c27-fala">{preencher(c.fala, u)}</p>
+            </li>
+          ))}
+          <li className="c27-cta">
+            <small>
+              CTA <span>{cta.objetivo}</span>
+            </small>
+            <p className="c27-fala">{cta.fala}</p>
+            <p className="c27-mostra">
+              <Type aria-label="Texto na tela" /> {cta.curto}
+            </p>
+          </li>
+        </ol>
+        {nota(v)}
+        <BotaoCopiar
+          texto={roteiroTexto(d, v, u)}
+          rotulo="Copiar roteiro"
+          aviso="Roteiro copiado"
+          destaque
+        />
+        <Legenda texto={legendaBase(d.reel[v], d.e1.sub, cta.fala, u)} />
+      </>
+    );
+  };
 
   const carrossel = (v: 0 | 1) => (
     <>
-      <div className="grid grid-cols-2 gap-2">
+      <p className="c27-gancho">{preencher(d.car[v], u)}</p>
+      <div className="c27-slides" tabIndex={0} aria-label="Slides do carrossel, role para o lado">
         <Arte
-          arquivo={`${slug}-carrossel-${v ? "B" : "A"}-capa`}
+          arquivo={`${d.iso}-carrossel-${letra(v)}-capa`}
+          rotulo="Salvar capa"
           tarja="Carrossel"
           imp="1 de 5"
           sub={preencher(d.car[v], u)}
@@ -834,84 +869,299 @@ function VistaDia({
           rodape={rodape}
         />
         <Arte
-          arquivo={`${slug}-carrossel-${v ? "B" : "A"}-fechamento`}
+          arquivo={`${d.iso}-carrossel-${letra(v)}-fechamento`}
+          rotulo="Salvar final"
           tarja="Vem pra"
           imp={u.unidade}
           sub={u.endereco}
-          cta={V[v].cta}
+          cta={ctaDaPeca(d, 1, v, u).curto}
           fundo="branco"
           selo="Fechamento"
           rodape={u.instagram}
         />
       </div>
-      <p className="mt-2 text-sm">
-        <b>Título da capa:</b> {preencher(d.car[v], u)}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        Slides 2 a 4: um ponto do tema por slide. O texto pronto entra na produção de cada mês.
-      </p>
-      <Legenda texto={legendaBase(d.car[v], d.e1.sub, u)} />
+      <p className="c27-nota">Slides 2 a 4 entram na produção de cada mês.</p>
+      <Legenda texto={legendaBase(d.car[v], d.e1.sub, ctaDaPeca(d, 1, v, u).fala, u)} />
     </>
   );
 
   const estatico = (e: Estatico, base: "verde" | "branco", n: number) => (v: 0 | 1) => (
     <>
       <Arte
-        arquivo={`${slug}-estatico${n}-${v ? "B" : "A"}`}
+        arquivo={`${d.iso}-estatico${n}-${letra(v)}`}
+        rotulo="Salvar arte"
         tarja={preencher(e.tarja, u)}
         imp={preencher(e.imp[v], u)}
         sub={preencher(e.sub, u)}
-        cta={V[v].cta}
+        cta={ctaDaPeca(d, n + 1, v, u).curto}
         fundo={V[v].fundo ?? base}
         chip={V[v].chip}
         foto={foto}
         rodape={rodape}
       />
-      {V[v].nota && <p className="mt-2 text-xs italic text-muted-foreground">{V[v].nota}</p>}
-      <Legenda texto={legendaBase(`${e.tarja} ${e.imp[v]}`, e.sub, u)} />
+      {nota(v)}
+      <Legenda
+        texto={legendaBase(`${e.tarja} ${e.imp[v]}`, e.sub, ctaDaPeca(d, n + 1, v, u).fala, u)}
+      />
     </>
   );
-  const e1 = estatico(d.e1, "branco", 1);
-  const e2 = estatico(d.e2, "verde", 2);
 
   return (
     <div>
-      <div className="mb-3 flex items-center gap-3">
-        <Button variant="outline" size="icon" aria-label="Dia anterior" onClick={() => onPasso(-1)}>
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <div className="flex-1">
-          <h2 className="text-xl font-black">
-            {DIAS_SEMANA[d.dow]}, {d.dia} de {MESES[d.mes].toLowerCase()} de 2027
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {d.pilar} · funil: {d.funil.toLowerCase()} · tema: {d.tema}
-          </p>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {d.sazonal && (
-              <Badge className="bg-[#e17c4c] text-white hover:bg-[#e17c4c]">{d.sazonal}</Badge>
-            )}
+      <div className="c27-hero">
+        <button type="button" aria-label="Dia anterior" onClick={() => onPasso(-1)}>
+          <ChevronLeft />
+        </button>
+        <Titulo tarja={DIAS_SEMANA[d.dow]} imp={`${d.dia} de ${MESES[d.mes].slice(0, 3)}`} />
+        <button type="button" aria-label="Próximo dia" onClick={() => onPasso(1)}>
+          <ChevronRight />
+        </button>
+      </div>
+
+      <div className="c27-faixa" ref={faixa}>
+        {ano
+          .filter((x) => x.mes === d.mes)
+          .map((x) => (
+            <button
+              key={x.iso}
+              type="button"
+              aria-current={x.iso === d.iso ? "date" : undefined}
+              aria-label={`${DIAS_SEMANA[x.dow]}, dia ${x.dia}${x.sazonal ? `, ${x.sazonal}` : ""}`}
+              className={x.sazonal ? "saz" : undefined}
+              onClick={() => onDia(x.iso)}
+            >
+              <small>{DIAS_SEMANA[x.dow].slice(0, 3)}</small>
+              <b>{x.dia}</b>
+            </button>
+          ))}
+      </div>
+
+      <div className="c27-tema">
+        <small className="c27-kicker">
+          {d.pilar} · {d.funil} de funil
+        </small>
+        <h3>{d.tema}</h3>
+        {d.janelas.length > 0 && (
+          <div className="c27-chips">
             {d.janelas.map((j) => (
-              <Badge key={j} variant="outline">
-                {j}
-              </Badge>
+              <span key={j}>{j}</span>
             ))}
           </div>
+        )}
+      </div>
+
+      <div className="c27-ab">
+        <div className="c27-seg" role="group" aria-label="Versão do teste A/B">
+          {([0, 1] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={versao === v} onClick={() => setVersao(v)}>
+              Versão {letra(v)}
+            </button>
+          ))}
         </div>
-        <Button variant="outline" size="icon" aria-label="Próximo dia" onClick={() => onPasso(1)}>
-          <ChevronRight className="h-4 w-4" />
-        </Button>
       </div>
-      <p className="mb-4 rounded-xl bg-[#e17c4c]/10 px-4 py-2.5 text-sm">
-        <b>Teste A/B de {MESES[d.mes].toLowerCase()}:</b> {d.ab.nome.toLowerCase()}. A ={" "}
-        {d.ab.a.toLowerCase()}; B = {d.ab.b.toLowerCase()}. Só essa variável muda entre as versões.
+      <p className="c27-teste">
+        <b>Teste do mês: {d.ab.nome.toLowerCase()}.</b> A é {d.ab.a.toLowerCase()}, B é{" "}
+        {d.ab.b.toLowerCase()}.
       </p>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Peca titulo="Reels" tipo="Roteiro" a={reel(0)} b={reel(1)} />
-        <Peca titulo="Carrossel" tipo="Capa e fechamento" a={carrossel(0)} b={carrossel(1)} />
-        <Peca titulo="Post estático 1" tipo="Arte pronta" a={e1(0)} b={e1(1)} />
-        <Peca titulo="Post estático 2" tipo="Arte pronta" a={e2(0)} b={e2(1)} />
+
+      <div className="c27-pecas" data-versao={versao}>
+        <Peca n={1} titulo="Reels" tipo="Roteiro para gravar" render={reel} />
+        <Peca n={2} titulo="Carrossel" tipo="Capa e fechamento" render={carrossel} />
+        <Peca n={3} titulo="Post 1" tipo="Arte pronta" render={estatico(d.e1, "branco", 1)} />
+        <Peca n={4} titulo="Post 2" tipo="Arte pronta" render={estatico(d.e2, "verde", 2)} />
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Visão do mês
+// ---------------------------------------------------------------------------
+function VistaMes({
+  mes,
+  ano,
+  data,
+  onMes,
+  onDia,
+}: {
+  mes: number;
+  ano: Dia[];
+  data: string;
+  onMes: (m: number) => void;
+  onDia: (iso: string) => void;
+}) {
+  const dias = ano.filter((d) => d.mes === mes);
+  const datas = dias.filter((d) => d.sazonal);
+  return (
+    <div>
+      <div className="c27-hero">
+        <button type="button" aria-label="Mês anterior" onClick={() => onMes((mes + 11) % 12)}>
+          <ChevronLeft />
+        </button>
+        <Titulo tarja="2027" imp={MESES[mes]} />
+        <button type="button" aria-label="Próximo mês" onClick={() => onMes((mes + 1) % 12)}>
+          <ChevronRight />
+        </button>
+      </div>
+      <p className="c27-teste">
+        <b>Teste do mês: {TESTES[mes].nome.toLowerCase()}.</b> Toque num dia para abrir as 4
+        postagens.
+      </p>
+      <div className="c27-grade">
+        {DIAS_SEMANA.map((n) => (
+          <span key={n} className="c27-cab">
+            {n.slice(0, 3)}
+          </span>
+        ))}
+        {dias.map((d, i) => (
+          <button
+            key={d.iso}
+            type="button"
+            style={i === 0 ? { gridColumnStart: d.dow + 1 } : undefined}
+            className={d.sazonal ? "saz" : undefined}
+            aria-current={d.iso === data ? "date" : undefined}
+            aria-label={`Dia ${d.dia}: ${d.tema}`}
+            onClick={() => onDia(d.iso)}
+          >
+            <b>{d.dia}</b>
+            <span>{d.tema}</span>
+          </button>
+        ))}
+      </div>
+      {datas.length > 0 && (
+        <div className="c27-lista">
+          <small className="c27-kicker">Datas comemorativas do mês</small>
+          {datas.map((d) => (
+            <LinhaDia key={d.iso} d={d} onDia={onDia} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LinhaDia({ d, onDia }: { d: Dia; onDia: (iso: string) => void }) {
+  return (
+    <button
+      type="button"
+      className={`c27-linha${d.sazonal ? " saz" : ""}`}
+      onClick={() => onDia(d.iso)}
+    >
+      <span className="c27-data">
+        <small>{DIAS_SEMANA[d.dow].slice(0, 3)}</small>
+        <b>{d.dia}</b>
+      </span>
+      <span className="lvh-txt">
+        <b>{d.tema}</b>
+        <small>{d.pilar}</small>
+      </span>
+      <ChevronRight className="h-5 w-5 flex-none opacity-60" />
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Visão do ano: lista por mês no celular, planilha em telas largas
+// ---------------------------------------------------------------------------
+function useTelaLarga() {
+  const [larga, setLarga] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1280px)");
+    const ver = () => setLarga(mq.matches);
+    ver();
+    mq.addEventListener("change", ver);
+    return () => mq.removeEventListener("change", ver);
+  }, []);
+  return larga;
+}
+
+function VistaAno({
+  ano,
+  u,
+  mesInicial,
+  onDia,
+}: {
+  ano: Dia[];
+  u: DadosUnidade;
+  mesInicial: number;
+  onDia: (iso: string) => void;
+}) {
+  const [filtro, setFiltro] = useState(mesInicial);
+  const larga = useTelaLarga();
+  const faixa = useRef<HTMLDivElement>(null);
+  const dias = filtro < 0 ? ano : ano.filter((d) => d.mes === filtro);
+
+  useLayoutEffect(() => {
+    const el = faixa.current;
+    const on = el?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (el && on) el.scrollLeft = on.offsetLeft - el.clientWidth / 2 + on.clientWidth / 2;
+  }, [filtro]);
+
+  return (
+    <div>
+      <div className="c27-hero c27-hero-1">
+        <Titulo tarja="365 dias" imp="de post" />
+      </div>
+      <div
+        className="c27-faixa c27-faixa-mes"
+        ref={faixa}
+        role="group"
+        aria-label="Filtrar por mês"
+      >
+        {["Tudo", ...MESES].map((n, i) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={filtro === i - 1}
+            onClick={() => setFiltro(i - 1)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      {larga ? (
+        <div className="c27-tab">
+          <table>
+            <thead>
+              <tr>
+                {COLUNAS.map((c) => (
+                  <th key={c}>{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {dias.map((d) => (
+                <tr
+                  key={d.iso}
+                  className={d.sazonal ? "saz" : undefined}
+                  onClick={() => onDia(d.iso)}
+                >
+                  {linhaDoDia(d, u).map((c, i) => (
+                    <td key={i}>
+                      {i === 0 ? (
+                        <button type="button" onClick={() => onDia(d.iso)}>
+                          {c}
+                        </button>
+                      ) : (
+                        c
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="c27-lista">
+          {dias.map((d) => (
+            <Fragment key={d.iso}>
+              {filtro < 0 && d.dia === 1 && <h3 className="c27-mes-t">{MESES[d.mes]}</h3>}
+              <LinhaDia d={d} onDia={onDia} />
+            </Fragment>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
