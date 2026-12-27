@@ -320,8 +320,248 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
 );
 ArteCheia.displayName = "ArteCheia";
 
+// ---------------------------------------------------------------------------
+// Slide do carrossel: tela dividida (foto + texto), em 3 modelos que se alternam
+//   A: foto em cima, faixa de texto embaixo
+//   B: foto à esquerda, número grande e texto à direita
+//   C: foto emoldurada e cartão branco embaixo
+// ---------------------------------------------------------------------------
+type SlideProps = {
+  modelo: "A" | "B" | "C";
+  /** Tarja verde (tema, "Vem pra"...). */
+  tarja?: string;
+  /** Número grande do modelo B (01, 02...). */
+  numero?: string;
+  texto: string;
+  /** Linha menor abaixo do texto (endereço no fechamento). */
+  linha?: string;
+  cta: string;
+  pagina: string;
+  foto?: string | null;
+  /** Faixa/coluna de texto escura (verde) ou clara. */
+  escuro?: boolean;
+  /** Texto em laranja (capa e nome da unidade). */
+  destaque?: boolean;
+};
+
+const SlideCarrossel = forwardRef<HTMLDivElement, SlideProps>(
+  ({ modelo, tarja, numero, texto, linha, cta, pagina, foto, escuro, destaque }, ref) => {
+    const n = texto.length;
+    const fs = modelo === "B" ? (n <= 40 ? 60 : n <= 70 ? 52 : 46) : n <= 40 ? 66 : n <= 70 ? 56 : 50;
+    const corFundo = escuro ? VERDE : CLARO;
+    const corTexto = escuro ? CLARO : VERDE;
+    const logo = escuro ? logoBranca : logoEscura;
+
+    const areaFoto = (estilo: CSSProperties) => (
+      <div
+        style={{
+          position: "absolute",
+          overflow: "hidden",
+          background: VERDE,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          ...estilo,
+        }}
+      >
+        {foto ? (
+          <img
+            src={foto}
+            alt=""
+            crossOrigin="anonymous"
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        ) : (
+          <img src={logoBranca} alt="" style={{ width: "46%", opacity: 0.35 }} />
+        )}
+      </div>
+    );
+    const tarjaEl = tarja && (
+      <span
+        style={{
+          display: "inline-block",
+          alignSelf: "flex-start",
+          background: destaque ? LARANJA : VERDE,
+          color: CLARO,
+          border: `5px solid ${CLARO}`,
+          borderRadius: 22,
+          padding: "8px 30px",
+          fontWeight: 900,
+          fontSize: 36,
+          lineHeight: 1.1,
+          textTransform: "uppercase",
+          transform: "rotate(-2deg)",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {tarja}
+      </span>
+    );
+    const titulo = (
+      <div
+        style={{
+          fontSize: destaque ? fs + 8 : fs,
+          lineHeight: 1.16,
+          fontWeight: 900,
+          color: destaque && modelo !== "C" ? LARANJA : undefined,
+          marginTop: 26,
+          textWrap: "pretty",
+        }}
+      >
+        {texto}
+      </div>
+    );
+    const linhaEl = linha && (
+      <div style={{ fontSize: 32, fontWeight: 700, marginTop: 14, opacity: 0.85 }}>{linha}</div>
+    );
+    const rodape = (vertical: boolean) => (
+      <div
+        style={{
+          marginTop: "auto",
+          display: "flex",
+          flexDirection: vertical ? "column" : "row",
+          alignItems: vertical ? "flex-start" : "center",
+          justifyContent: "space-between",
+          gap: vertical ? 22 : 16,
+        }}
+      >
+        <img src={modelo === "C" ? logoEscura : logo} alt="Lavoura" style={{ height: 60, width: "auto" }} />
+        <span
+          style={{
+            background: LARANJA,
+            color: "#fff",
+            fontWeight: 800,
+            fontSize: 30,
+            padding: "14px 32px",
+            borderRadius: 999,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {cta}
+        </span>
+      </div>
+    );
+
+    return (
+      <div
+        ref={ref}
+        style={{
+          width: 1080,
+          height: 1350,
+          position: "relative",
+          overflow: "hidden",
+          boxSizing: "border-box",
+          fontFamily: "'Nunito', 'Trebuchet MS', sans-serif",
+          background: modelo === "C" ? VERDE : corFundo,
+          color: corTexto,
+        }}
+      >
+        {modelo === "A" && (
+          <>
+            {areaFoto({ inset: "0 0 44% 0" })}
+            <div
+              style={{
+                position: "absolute",
+                inset: "56% 0 0 0",
+                background: corFundo,
+                padding: "62px 80px 52px",
+                display: "flex",
+                flexDirection: "column",
+              }}
+            >
+              <div style={{ position: "absolute", top: -34, left: 80 }}>{tarjaEl}</div>
+              {titulo}
+              {linhaEl}
+              {rodape(false)}
+            </div>
+          </>
+        )}
+        {modelo === "B" && (
+          <>
+            {areaFoto({ top: 0, bottom: 0, left: 0, width: "50%", borderRadius: "0 60px 60px 0" })}
+            <div
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: "50%",
+                padding: "150px 58px 64px 56px",
+                display: "flex",
+                flexDirection: "column",
+              }}
+            >
+              {numero ? (
+                <div
+                  style={{
+                    fontSize: 150,
+                    fontWeight: 900,
+                    lineHeight: 0.9,
+                    color: LARANJA,
+                    WebkitTextStroke: `6px ${escuro ? CLARO : VERDE}`,
+                    paintOrder: "stroke fill",
+                  }}
+                >
+                  {numero}
+                </div>
+              ) : (
+                tarjaEl
+              )}
+              {titulo}
+              {linhaEl}
+              {rodape(true)}
+            </div>
+          </>
+        )}
+        {modelo === "C" && (
+          <>
+            {areaFoto({ left: 50, right: 50, top: 50, height: 760, borderRadius: 44 })}
+            <div
+              style={{
+                position: "absolute",
+                left: 50,
+                right: 50,
+                bottom: 50,
+                top: 770,
+                background: CLARO,
+                color: VERDE,
+                borderRadius: 44,
+                padding: "72px 64px 46px",
+                display: "flex",
+                flexDirection: "column",
+              }}
+            >
+              <div style={{ position: "absolute", top: -36, left: 64 }}>{tarjaEl}</div>
+              <div style={{ marginTop: -26 }}>{titulo}</div>
+              {linhaEl}
+              {rodape(false)}
+            </div>
+          </>
+        )}
+        <span
+          style={{
+            position: "absolute",
+            top: 44,
+            right: 44,
+            zIndex: 3,
+            background: LARANJA,
+            color: "#fff",
+            fontWeight: 900,
+            fontSize: 30,
+            padding: "8px 22px",
+            borderRadius: 999,
+          }}
+        >
+          {pagina}
+        </span>
+      </div>
+    );
+  },
+);
+SlideCarrossel.displayName = "SlideCarrossel";
+
 /** Renderiza a arte em tamanho real, fora da tela, e devolve o PNG. */
-async function gerarPng(arte: ArteProps): Promise<string> {
+async function gerarPng(arte: ArteProps, slide?: SlideProps): Promise<string> {
   const container = document.createElement("div");
   container.style.cssText = "position:fixed;left:-9999px;top:0;pointer-events:none";
   document.body.appendChild(container);
@@ -329,7 +569,10 @@ async function gerarPng(arte: ArteProps): Promise<string> {
   const alvo: { el: HTMLDivElement | null } = { el: null };
   try {
     await new Promise<void>((ok) => {
-      root.render(<ArteCheia ref={(el) => void (alvo.el = el)} {...arte} />);
+      const pegar = (el: HTMLDivElement | null) => void (alvo.el = el);
+      root.render(
+        slide ? <SlideCarrossel ref={pegar} {...slide} /> : <ArteCheia ref={pegar} {...arte} />,
+      );
       requestAnimationFrame(() => requestAnimationFrame(() => ok()));
     });
     if (document.fonts?.ready) await document.fonts.ready;
@@ -400,6 +643,28 @@ function baixarArquivo(nome: string, conteudo: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/**
+ * Lê a foto escolhida como data URL, já reduzida (lado maior até 1600 px).
+ * Data URL e não blob: a exportação em PNG (html-to-image com cacheBust) não
+ * consegue baixar endereços blob: e a foto sumia da arte salva.
+ */
+async function lerFoto(arquivo: File): Promise<string> {
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.88);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Botões para escolher, trocar ou tirar a foto de uma arte. */
 function FotoBotoes({
   tem,
@@ -419,7 +684,8 @@ function FotoBotoes({
           className="sr-only"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) onFoto(URL.createObjectURL(f));
+            if (f)
+              lerFoto(f).then(onFoto, () => toast.error("Não foi possível abrir essa foto."));
             e.target.value = "";
           }}
         />
@@ -439,6 +705,7 @@ function Arte({
   rotulo,
   etiqueta,
   onFoto,
+  slide,
   ...arte
 }: ArteProps & {
   arquivo: string;
@@ -447,6 +714,8 @@ function Arte({
   etiqueta?: string;
   /** Se vier, mostra os botões de foto desta arte. */
   onFoto?: (url: string | null) => void;
+  /** Slide do carrossel (tela dividida) no lugar da arte cheia. */
+  slide?: SlideProps;
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(0.3);
@@ -465,7 +734,7 @@ function Arte({
   async function salvar() {
     setSalvando(true);
     try {
-      await entregarPng(await gerarPng(arte), `${arquivo}.png`);
+      await entregarPng(await gerarPng(arte, slide), `${arquivo}.png`);
     } catch {
       toast.error("Não foi possível gerar a imagem. Tente trocar a foto.");
     } finally {
@@ -485,10 +754,10 @@ function Arte({
             transformOrigin: "0 0",
           }}
         >
-          <ArteCheia {...arte} />
+          {slide ? <SlideCarrossel {...slide} /> : <ArteCheia {...arte} />}
         </div>
       </div>
-      {onFoto && <FotoBotoes tem={!!arte.foto} onFoto={onFoto} />}
+      {onFoto && <FotoBotoes tem={!!(slide ? slide.foto : arte.foto)} onFoto={onFoto} />}
       <button type="button" className="c27-btn c27-btn-2" onClick={salvar} disabled={salvando}>
         {salvando ? <Loader2 className="animate-spin" /> : <Download />}
         {salvando ? "Gerando..." : rotulo}
@@ -827,7 +1096,10 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
                           className="sr-only"
                           onChange={(e) => {
                             const f = e.target.files?.[0];
-                            if (f) setFoto(URL.createObjectURL(f));
+                            if (f)
+                              lerFoto(f).then(setFoto, () =>
+                                toast.error("Não foi possível abrir essa foto."),
+                              );
                             e.target.value = "";
                           }}
                         />
@@ -964,60 +1236,69 @@ function VistaDia({
   // ----- Carrossel: 5 slides, cada um com a sua foto
   const ctaCar = ctaDaPeca(d, 1, v, u);
   const tituloCar = preencher(d.car[v], u);
-  const slides: (ArteProps & { arquivo: string; etiqueta: string; id: string })[] = [
+  // Os 3 modelos de tela dividida misturados no mesmo carrossel.
+  const falas = d.roteiro[v].slice(0, 3).map((c) => preencher(c.fala, u));
+  const slides: { id: string; etiqueta: string; arquivo: string; slide: SlideProps }[] = [
     {
       id: "s1",
       etiqueta: "1 · Capa",
       arquivo: `${d.iso}-carrossel-${letra}-1-capa`,
-      tarja: d.tema,
-      imp: "",
-      titulo: tituloCar,
-      sub: "",
-      cta: "Arraste pro lado →",
-      fundo: V.fundo ?? "verde",
-      chip: "1/5",
-      foto: fotoDe("s1", true),
-      rodape,
+      slide: {
+        modelo: "A",
+        tarja: d.tema,
+        texto: tituloCar,
+        cta: "Arraste pro lado →",
+        pagina: "1/5",
+        foto: fotoDe("s1", true),
+        escuro: true,
+        destaque: true,
+      },
     },
-    // Slides 2 a 4: as 3 falas do roteiro do dia, já prontas.
-    ...d.roteiro[v].slice(0, 3).map((cena, i) => {
+    ...falas.map((fala, i) => {
       const n = i + 2;
+      const modelo = (["B", "C", "A"] as const)[i];
       return {
         id: `s${n}`,
         etiqueta: `${n} · Conteúdo`,
         arquivo: `${d.iso}-carrossel-${letra}-${n}`,
-        tarja: `0${i + 1}`,
-        imp: "",
-        titulo: preencher(cena.fala, u),
-        sub: "",
-        cta: n < 4 ? "Arraste pro lado →" : "Falta pouco →",
-        chip: `${n}/5`,
-        fundo: (n % 2 ? "verde" : "branco") as "verde" | "branco",
-        foto: fotoDe(`s${n}`, false),
-        rodape: u.instagram || rodape,
+        slide: {
+          modelo,
+          tarja: `0${i + 1}`,
+          numero: modelo === "B" ? `0${i + 1}` : undefined,
+          texto: fala,
+          cta: n < 4 ? "Arraste pro lado →" : "Falta pouco →",
+          pagina: `${n}/5`,
+          foto: fotoDe(`s${n}`, false),
+          escuro: false,
+        } satisfies SlideProps,
       };
     }),
     {
       id: "s5",
       etiqueta: "5 · Fechamento",
       arquivo: `${d.iso}-carrossel-${letra}-5-fechamento`,
-      tarja: "Vem pra",
-      imp: u.unidade,
-      sub: u.endereco,
-      cta: ctaCar.curto,
-      fundo: "branco",
-      chip: "5/5",
-      foto: fotoDe("s5", false),
-      rodape: u.instagram,
+      slide: {
+        modelo: "B",
+        tarja: "Vem pra",
+        texto: u.unidade,
+        linha: u.endereco || undefined,
+        cta: ctaCar.curto,
+        pagina: "5/5",
+        foto: fotoDe("s5", false),
+        escuro: true,
+        destaque: true,
+      },
     },
   ];
+  // Arte cheia vazia (o slide é que desenha); mantém a assinatura de <Arte>.
+  const semArte: ArteProps = { tarja: "", imp: "", sub: "", cta: "", fundo: "verde", rodape: "" };
 
   async function salvarTodos() {
     setSalvandoTodos(true);
     try {
       const arquivos: File[] = [];
-      for (const { arquivo, etiqueta: _e, id: _i, ...arte } of slides) {
-        arquivos.push(dataUrlParaArquivo(await gerarPng(arte), `${arquivo}.png`));
+      for (const { arquivo, slide } of slides) {
+        arquivos.push(dataUrlParaArquivo(await gerarPng(semArte, slide), `${arquivo}.png`));
       }
       await entregarVarios(arquivos);
     } catch {
@@ -1034,8 +1315,16 @@ function VistaDia({
         Os 5 slides já estão prontos para postar. Se quiser, coloque uma foto em cada um.
       </p>
       <div className="c27-slides" tabIndex={0} aria-label="Slides do carrossel">
-        {slides.map(({ id, ...s }) => (
-          <Arte key={id} {...s} rotulo="Salvar slide" onFoto={(url) => onFoto(chave(id), url)} />
+        {slides.map(({ id, etiqueta, arquivo, slide }) => (
+          <Arte
+            key={id}
+            {...semArte}
+            slide={slide}
+            etiqueta={etiqueta}
+            arquivo={arquivo}
+            rotulo="Salvar slide"
+            onFoto={(url) => onFoto(chave(id), url)}
+          />
         ))}
       </div>
       <div className="c27-car-acoes">
