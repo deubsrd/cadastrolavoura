@@ -401,9 +401,6 @@
 .c27-fotob button { width: 42px; flex: none; color: rgba(253,253,253,.8); }
 .c27-fotob svg { width: 17px; height: 17px; flex: none; color: var(--lv-az); }
 .c27-fotob label:focus-within { outline: 3px solid var(--lv-az); outline-offset: 2px; }
-.c27-slide-txt { display: grid; gap: 6px; margin-top: 8px; }
-.c27-slide-txt :is(input, textarea) { width: 100%; padding: 10px 12px; border-radius: 12px; border: 2px solid rgba(253,253,253,.18); background: rgba(253,253,253,.07); color: var(--lv-br); font: inherit; font-size: 15px; resize: vertical; }
-.c27-slide-txt :is(input, textarea)::placeholder { color: rgba(253,253,253,.45); }
 .c27-slides { display: flex; gap: 12px; margin: 0 -16px; padding: 0 16px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; }
 .c27-slides::-webkit-scrollbar { display: none; }
 .c27-slides > * { flex: 0 0 78%; min-width: 0; scroll-snap-align: start; }

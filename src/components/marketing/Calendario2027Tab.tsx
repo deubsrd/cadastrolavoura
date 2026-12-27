@@ -438,9 +438,7 @@ function Arte({
   arquivo,
   rotulo,
   etiqueta,
-  bloqueio,
   onFoto,
-  extra,
   ...arte
 }: ArteProps & {
   arquivo: string;
@@ -449,10 +447,6 @@ function Arte({
   etiqueta?: string;
   /** Se vier, mostra os botões de foto desta arte. */
   onFoto?: (url: string | null) => void;
-  /** Campos extras abaixo da arte (texto dos slides do meio). */
-  extra?: ReactNode;
-  /** Se vier, não salva e mostra este aviso (ex.: falta escrever o texto). */
-  bloqueio?: string;
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(0.3);
@@ -469,7 +463,6 @@ function Arte({
   }, []);
 
   async function salvar() {
-    if (bloqueio) return void toast.error(bloqueio);
     setSalvando(true);
     try {
       await entregarPng(await gerarPng(arte), `${arquivo}.png`);
@@ -496,7 +489,6 @@ function Arte({
         </div>
       </div>
       {onFoto && <FotoBotoes tem={!!arte.foto} onFoto={onFoto} />}
-      {extra}
       <button type="button" className="c27-btn c27-btn-2" onClick={salvar} disabled={salvando}>
         {salvando ? <Loader2 className="animate-spin" /> : <Download />}
         {salvando ? "Gerando..." : rotulo}
@@ -603,8 +595,6 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
   const [foto, setFoto] = useState<string | null>(null);
   /** Foto escolhida para cada arte (chave = dia, versão e peça). null = sem foto. */
   const [fotos, setFotos] = useState<Record<string, string | null>>({});
-  /** Título e texto dos slides 2 a 4 do carrossel, por dia e versão. */
-  const [textos, setTextos] = useState<Record<string, string>>({});
   const [gaveta, setGaveta] = useState<"unidade" | "exportar" | null>(null);
   const topo = useRef<HTMLDivElement>(null);
 
@@ -765,8 +755,6 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
             foto={foto}
             fotos={fotos}
             onFoto={(k, url) => setFotos((f) => ({ ...f, [k]: url }))}
-            textos={textos}
-            onTexto={(k, t) => setTextos((x) => ({ ...x, [k]: t }))}
             onPasso={passo}
             onDia={irPara}
           />
@@ -893,8 +881,6 @@ function VistaDia({
   foto,
   fotos,
   onFoto,
-  textos,
-  onTexto,
   onPasso,
   onDia,
 }: {
@@ -904,8 +890,6 @@ function VistaDia({
   foto: string | null;
   fotos: Record<string, string | null>;
   onFoto: (chave: string, url: string | null) => void;
-  textos: Record<string, string>;
-  onTexto: (chave: string, texto: string) => void;
   onPasso: (n: number) => void;
   onDia: (iso: string) => void;
 }) {
@@ -980,13 +964,7 @@ function VistaDia({
   // ----- Carrossel: 5 slides, cada um com a sua foto
   const ctaCar = ctaDaPeca(d, 1, v, u);
   const tituloCar = preencher(d.car[v], u);
-  const slides: (ArteProps & {
-    arquivo: string;
-    etiqueta: string;
-    id: string;
-    meio?: number;
-    vazio?: boolean;
-  })[] = [
+  const slides: (ArteProps & { arquivo: string; etiqueta: string; id: string })[] = [
     {
       id: "s1",
       etiqueta: "1 · Capa",
@@ -1001,18 +979,16 @@ function VistaDia({
       foto: fotoDe("s1", true),
       rodape,
     },
-    ...[2, 3, 4].map((n) => {
-      const t = textos[chave(`t${n}`)] ?? "";
-      const tx = textos[chave(`x${n}`)] ?? "";
+    // Slides 2 a 4: as 3 falas do roteiro do dia, já prontas.
+    ...d.roteiro[v].slice(0, 3).map((cena, i) => {
+      const n = i + 2;
       return {
         id: `s${n}`,
-        meio: n,
         etiqueta: `${n} · Conteúdo`,
         arquivo: `${d.iso}-carrossel-${letra}-${n}`,
-        tarja: t.trim() || `Dica ${n - 1}`,
+        tarja: `0${i + 1}`,
         imp: "",
-        titulo: tx.trim() || "Escreva o texto deste slide",
-        vazio: !tx.trim(),
+        titulo: preencher(cena.fala, u),
         sub: "",
         cta: n < 4 ? "Arraste pro lado →" : "Falta pouco →",
         chip: `${n}/5`,
@@ -1039,13 +1015,8 @@ function VistaDia({
   async function salvarTodos() {
     setSalvandoTodos(true);
     try {
-      const falta = slides.filter((x) => x.vazio).map((x) => x.meio);
-      if (falta.length) {
-        toast.error(`Escreva o texto do slide ${falta.join(", ")} antes de salvar.`);
-        return;
-      }
       const arquivos: File[] = [];
-      for (const { arquivo, etiqueta: _e, id: _i, meio: _m, vazio: _v, ...arte } of slides) {
+      for (const { arquivo, etiqueta: _e, id: _i, ...arte } of slides) {
         arquivos.push(dataUrlParaArquivo(await gerarPng(arte), `${arquivo}.png`));
       }
       await entregarVarios(arquivos);
@@ -1060,39 +1031,11 @@ function VistaDia({
     <>
       <p className="c27-gancho">{tituloCar}</p>
       <p className="c27-dica">
-        Cada slide aceita a sua foto. Nos slides 2 a 4, escreva a dica embaixo da arte: o título
-        vai na tarja verde e o texto vira a frase grande.
+        Os 5 slides já estão prontos para postar. Se quiser, coloque uma foto em cada um.
       </p>
       <div className="c27-slides" tabIndex={0} aria-label="Slides do carrossel">
-        {slides.map(({ id, meio, vazio, ...s }) => (
-          <Arte
-            key={id}
-            {...s}
-            bloqueio={vazio ? `Escreva o texto do slide ${meio} antes de salvar.` : undefined}
-            rotulo="Salvar slide"
-            onFoto={(url) => onFoto(chave(id), url)}
-            extra={
-              meio ? (
-                <div className="c27-slide-txt">
-                  <input
-                    value={textos[chave(`t${meio}`)] ?? ""}
-                    onChange={(e) => onTexto(chave(`t${meio}`), e.target.value)}
-                    placeholder={`Título (ex.: Dica ${meio - 1})`}
-                    maxLength={22}
-                    aria-label={`Título do slide ${meio}`}
-                  />
-                  <textarea
-                    value={textos[chave(`x${meio}`)] ?? ""}
-                    onChange={(e) => onTexto(chave(`x${meio}`), e.target.value)}
-                    placeholder="Texto do slide (frase curta)"
-                    rows={2}
-                    maxLength={80}
-                    aria-label={`Texto do slide ${meio}`}
-                  />
-                </div>
-              ) : undefined
-            }
-          />
+        {slides.map(({ id, ...s }) => (
+          <Arte key={id} {...s} rotulo="Salvar slide" onFoto={(url) => onFoto(chave(id), url)} />
         ))}
       </div>
       <div className="c27-car-acoes">
