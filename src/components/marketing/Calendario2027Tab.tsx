@@ -24,12 +24,16 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   Copy,
   Download,
   FileSpreadsheet,
   ImageIcon,
+  Images,
+  LayoutGrid,
   Loader2,
   Save,
+  Trash2,
   Store,
   Type,
   Video,
@@ -335,6 +339,29 @@ async function entregarPng(dataUrl: string, nome: string) {
   baixarArquivo(nome, arquivo);
 }
 
+function dataUrlParaArquivo(dataUrl: string, nome: string) {
+  const [cab, b64] = dataUrl.split(",");
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return new File([bytes], nome, { type: cab.match(/data:(.*?);/)?.[1] ?? "image/png" });
+}
+
+/** Vários PNGs de uma vez (slides do carrossel): no celular, um compartilhamento só. */
+async function entregarVarios(arquivos: File[]) {
+  const toque = window.matchMedia("(pointer: coarse)").matches;
+  if (toque && navigator.canShare?.({ files: arquivos })) {
+    try {
+      await navigator.share({ files: arquivos });
+      return;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+    }
+  }
+  for (const a of arquivos) {
+    baixarArquivo(a.name, a);
+    await new Promise((ok) => setTimeout(ok, 350));
+  }
+}
+
 function baixarArquivo(nome: string, conteudo: Blob) {
   const url = URL.createObjectURL(conteudo);
   const a = document.createElement("a");
@@ -344,8 +371,57 @@ function baixarArquivo(nome: string, conteudo: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/** Botões para escolher, trocar ou tirar a foto de uma arte. */
+function FotoBotoes({
+  tem,
+  onFoto,
+}: {
+  tem: boolean;
+  onFoto: (url: string | null) => void;
+}) {
+  return (
+    <div className="c27-fotob">
+      <label>
+        <ImageIcon />
+        {tem ? "Trocar foto" : "Colocar foto"}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onFoto(URL.createObjectURL(f));
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {tem && (
+        <button type="button" aria-label="Tirar a foto" onClick={() => onFoto(null)}>
+          <Trash2 />
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Mostra a arte reduzida para caber no cartão, com botão de salvar em PNG. */
-function Arte({ arquivo, rotulo, ...arte }: ArteProps & { arquivo: string; rotulo: string }) {
+function Arte({
+  arquivo,
+  rotulo,
+  etiqueta,
+  onFoto,
+  extra,
+  ...arte
+}: ArteProps & {
+  arquivo: string;
+  rotulo: string;
+  /** Nome curto acima da arte (ex.: "1 · Capa"). */
+  etiqueta?: string;
+  /** Se vier, mostra os botões de foto desta arte. */
+  onFoto?: (url: string | null) => void;
+  /** Campos extras abaixo da arte (texto dos slides do meio). */
+  extra?: ReactNode;
+}) {
   const caixa = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(0.3);
   const [salvando, setSalvando] = useState(false);
@@ -373,6 +449,7 @@ function Arte({ arquivo, rotulo, ...arte }: ArteProps & { arquivo: string; rotul
 
   return (
     <div className="c27-arte">
+      {etiqueta && <p className="c27-arte-t">{etiqueta}</p>}
       <div ref={caixa} className="c27-arte-cx">
         <div
           style={{
@@ -385,7 +462,9 @@ function Arte({ arquivo, rotulo, ...arte }: ArteProps & { arquivo: string; rotul
           <ArteCheia {...arte} />
         </div>
       </div>
-      <button type="button" className="c27-btn" onClick={salvar} disabled={salvando}>
+      {onFoto && <FotoBotoes tem={!!arte.foto} onFoto={onFoto} />}
+      {extra}
+      <button type="button" className="c27-btn c27-btn-2" onClick={salvar} disabled={salvando}>
         {salvando ? <Loader2 className="animate-spin" /> : <Download />}
         {salvando ? "Gerando..." : rotulo}
       </button>
@@ -431,40 +510,6 @@ function Legenda({ texto }: { texto: string }) {
       </details>
       <BotaoCopiar texto={texto} rotulo="Copiar legenda" aviso="Legenda copiada" />
     </div>
-  );
-}
-
-function Peca({
-  n,
-  titulo,
-  tipo,
-  render,
-}: {
-  n: number;
-  titulo: string;
-  tipo: string;
-  render: (v: 0 | 1) => ReactNode;
-}) {
-  return (
-    <article className="c27-peca">
-      <header>
-        <div>
-          <small>{tipo}</small>
-          <h3>{titulo}</h3>
-        </div>
-        <span className="c27-n" aria-hidden="true">
-          0{n}
-        </span>
-      </header>
-      <div className="c27-vers">
-        {([0, 1] as const).map((v) => (
-          <div key={v} className="c27-ver" data-v={v}>
-            <p className="c27-ver-t">Versão {v ? "B" : "A"}</p>
-            {render(v)}
-          </div>
-        ))}
-      </div>
-    </article>
   );
 }
 
@@ -523,6 +568,10 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
   const [data, setData] = useState(hojeEm2027);
   const [mes, setMes] = useState(() => Number(hojeEm2027().slice(5, 7)) - 1);
   const [foto, setFoto] = useState<string | null>(null);
+  /** Foto escolhida para cada arte (chave = dia, versão e peça). null = sem foto. */
+  const [fotos, setFotos] = useState<Record<string, string | null>>({});
+  /** Título e texto dos slides 2 a 4 do carrossel, por dia e versão. */
+  const [textos, setTextos] = useState<Record<string, string>>({});
   const [gaveta, setGaveta] = useState<"unidade" | "exportar" | null>(null);
   const topo = useRef<HTMLDivElement>(null);
 
@@ -676,7 +725,18 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
         </div>
 
         {visao === "dia" && (
-          <VistaDia dia={dia} ano={ano} u={u} foto={foto} onPasso={passo} onDia={irPara} />
+          <VistaDia
+            dia={dia}
+            ano={ano}
+            u={u}
+            foto={foto}
+            fotos={fotos}
+            onFoto={(k, url) => setFotos((f) => ({ ...f, [k]: url }))}
+            textos={textos}
+            onTexto={(k, t) => setTextos((x) => ({ ...x, [k]: t }))}
+            onPasso={passo}
+            onDia={irPara}
+          />
         )}
         {visao === "mes" && (
           <VistaMes mes={mes} ano={ano} data={data} onMes={setMes} onDia={abrirDia} />
@@ -732,8 +792,11 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
                 <div className="c27-foto">
                   {foto ? <img src={foto} alt="Foto usada nas artes" /> : <ImageIcon />}
                   <div>
-                    <b>Foto das artes</b>
-                    <small>Vale enquanto esta tela estiver aberta.</small>
+                    <b>Foto padrão</b>
+                    <small>
+                      Entra na capa e nos posts que ainda não têm foto própria. Cada slide e cada post
+                      também aceita a sua foto.
+                    </small>
                     <div className="c27-foto-b">
                       <label>
                         {foto ? "Trocar" : "Escolher foto"}
@@ -782,11 +845,23 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
 // ---------------------------------------------------------------------------
 // Visão do dia
 // ---------------------------------------------------------------------------
+type PecaId = "reels" | "carrossel" | "post1" | "post2";
+const PECAS: { id: PecaId; nome: string; tipo: string; Icone: typeof Video }[] = [
+  { id: "reels", nome: "Reels", tipo: "Roteiro", Icone: Clapperboard },
+  { id: "carrossel", nome: "Carrossel", tipo: "5 slides", Icone: Images },
+  { id: "post1", nome: "Post 1", tipo: "Arte", Icone: LayoutGrid },
+  { id: "post2", nome: "Post 2", tipo: "Arte", Icone: LayoutGrid },
+];
+
 function VistaDia({
   dia: d,
   ano,
   u,
   foto,
+  fotos,
+  onFoto,
+  textos,
+  onTexto,
   onPasso,
   onDia,
 }: {
@@ -794,10 +869,16 @@ function VistaDia({
   ano: Dia[];
   u: DadosUnidade;
   foto: string | null;
+  fotos: Record<string, string | null>;
+  onFoto: (chave: string, url: string | null) => void;
+  textos: Record<string, string>;
+  onTexto: (chave: string, texto: string) => void;
   onPasso: (n: number) => void;
   onDia: (iso: string) => void;
 }) {
   const [versao, setVersao] = useState<0 | 1>(0);
+  const [peca, setPeca] = useState<PecaId>("reels");
+  const [salvandoTodos, setSalvandoTodos] = useState(false);
   const faixa = useRef<HTMLDivElement>(null);
 
   // Mantém o dia escolhido no centro da faixa, sem mexer na rolagem da página.
@@ -807,15 +888,23 @@ function VistaDia({
     if (el && on) el.scrollLeft = on.offsetLeft - el.clientWidth / 2 + on.clientWidth / 2;
   }, [d.iso]);
 
-  const V = [variacao(d, 0, u), variacao(d, 1, u)] as const;
+  const v = versao;
+  const V = variacao(d, v, u);
   const rodape = `${u.unidade}${u.endereco ? ` · ${u.endereco}` : ""}`;
-  const letra = (v: 0 | 1) => (v ? "B" : "A");
-  const nota = (v: 0 | 1) => V[v].nota && <p className="c27-nota">{V[v].nota}</p>;
+  const letra = v ? "B" : "A";
+  const nota = V.nota && <p className="c27-nota">{V.nota}</p>;
+  const chave = (p: string) => `${d.iso}|${letra}|${p}`;
+  /** Foto da arte: a escolhida para ela, senão a padrão (só onde a padrão entra). */
+  const fotoDe = (p: string, usaPadrao: boolean) => {
+    const k = chave(p);
+    return k in fotos ? fotos[k] : usaPadrao ? foto : null;
+  };
 
-  const reel = (v: 0 | 1) => {
+  // ----- Reels
+  const reel = () => {
     const cta = ctaDaPeca(d, 0, v, u);
     return (
-      <>
+      <div className="c27-duas">
         <ol className="c27-rot">
           <li>
             <small>Gancho · 0 a 3 s</small>
@@ -840,71 +929,161 @@ function VistaDia({
             </p>
           </li>
         </ol>
-        {nota(v)}
-        <BotaoCopiar
-          texto={roteiroTexto(d, v, u)}
-          rotulo="Copiar roteiro"
-          aviso="Roteiro copiado"
-          destaque
-        />
-        <Legenda texto={legendaBase(d.reel[v], d.e1.sub, cta.fala, u)} />
-      </>
+        <aside className="c27-lado">
+          <p className="c27-lado-t">Para postar</p>
+          <BotaoCopiar
+            texto={roteiroTexto(d, v, u)}
+            rotulo="Copiar roteiro"
+            aviso="Roteiro copiado"
+            destaque
+          />
+          <Legenda texto={legendaBase(d.reel[v], d.e1.sub, cta.fala, u)} />
+          {nota}
+        </aside>
+      </div>
     );
   };
 
-  const carrossel = (v: 0 | 1) => (
+  // ----- Carrossel: 5 slides, cada um com a sua foto
+  const ctaCar = ctaDaPeca(d, 1, v, u);
+  const tituloCar = preencher(d.car[v], u);
+  const slides: (ArteProps & { arquivo: string; etiqueta: string; id: string; meio?: number })[] = [
+    {
+      id: "s1",
+      etiqueta: "1 · Capa",
+      arquivo: `${d.iso}-carrossel-${letra}-1-capa`,
+      tarja: "Carrossel",
+      imp: "1 de 5",
+      sub: tituloCar,
+      cta: "Arraste pro lado",
+      fundo: V.fundo ?? "verde",
+      selo: "Capa",
+      foto: fotoDe("s1", true),
+      rodape,
+    },
+    ...[2, 3, 4].map((n) => {
+      const t = textos[chave(`t${n}`)] ?? "";
+      const tx = textos[chave(`x${n}`)] ?? "";
+      return {
+        id: `s${n}`,
+        meio: n,
+        etiqueta: `${n} · Conteúdo`,
+        arquivo: `${d.iso}-carrossel-${letra}-${n}`,
+        tarja: t.trim() || "Carrossel",
+        imp: `${n} de 5`,
+        sub: tx.trim() || "Escreva o texto deste slide",
+        cta: "Arraste pro lado",
+        fundo: (n % 2 ? "verde" : "branco") as "verde" | "branco",
+        foto: fotoDe(`s${n}`, false),
+        rodape: u.instagram || rodape,
+      };
+    }),
+    {
+      id: "s5",
+      etiqueta: "5 · Fechamento",
+      arquivo: `${d.iso}-carrossel-${letra}-5-fechamento`,
+      tarja: "Vem pra",
+      imp: u.unidade,
+      sub: u.endereco,
+      cta: ctaCar.curto,
+      fundo: "branco",
+      selo: "Fechamento",
+      foto: fotoDe("s5", false),
+      rodape: u.instagram,
+    },
+  ];
+
+  async function salvarTodos() {
+    setSalvandoTodos(true);
+    try {
+      const arquivos: File[] = [];
+      for (const { arquivo, etiqueta: _e, id: _i, meio: _m, ...arte } of slides) {
+        arquivos.push(dataUrlParaArquivo(await gerarPng(arte), `${arquivo}.png`));
+      }
+      await entregarVarios(arquivos);
+    } catch {
+      toast.error("Não foi possível gerar os slides. Tente trocar alguma foto.");
+    } finally {
+      setSalvandoTodos(false);
+    }
+  }
+
+  const carrossel = () => (
     <>
-      <p className="c27-gancho">{preencher(d.car[v], u)}</p>
-      <div className="c27-slides" tabIndex={0} aria-label="Slides do carrossel, role para o lado">
-        <Arte
-          arquivo={`${d.iso}-carrossel-${letra(v)}-capa`}
-          rotulo="Salvar capa"
-          tarja="Carrossel"
-          imp="1 de 5"
-          sub={preencher(d.car[v], u)}
-          cta="Arraste pro lado"
-          fundo={V[v].fundo ?? "verde"}
-          selo="Capa"
-          foto={foto}
-          rodape={rodape}
-        />
-        <Arte
-          arquivo={`${d.iso}-carrossel-${letra(v)}-fechamento`}
-          rotulo="Salvar final"
-          tarja="Vem pra"
-          imp={u.unidade}
-          sub={u.endereco}
-          cta={ctaDaPeca(d, 1, v, u).curto}
-          fundo="branco"
-          selo="Fechamento"
-          rodape={u.instagram}
-        />
+      <p className="c27-gancho">{tituloCar}</p>
+      <p className="c27-dica">
+        Cada slide aceita a sua foto. Nos slides 2 a 4, escreva o título e o texto embaixo da arte.
+      </p>
+      <div className="c27-slides" tabIndex={0} aria-label="Slides do carrossel">
+        {slides.map(({ id, meio, ...s }) => (
+          <Arte
+            key={id}
+            {...s}
+            rotulo="Salvar slide"
+            onFoto={(url) => onFoto(chave(id), url)}
+            extra={
+              meio ? (
+                <div className="c27-slide-txt">
+                  <input
+                    value={textos[chave(`t${meio}`)] ?? ""}
+                    onChange={(e) => onTexto(chave(`t${meio}`), e.target.value)}
+                    placeholder="Título (tarja verde)"
+                    maxLength={22}
+                    aria-label={`Título do slide ${meio}`}
+                  />
+                  <textarea
+                    value={textos[chave(`x${meio}`)] ?? ""}
+                    onChange={(e) => onTexto(chave(`x${meio}`), e.target.value)}
+                    placeholder="Texto do slide"
+                    rows={2}
+                    maxLength={120}
+                    aria-label={`Texto do slide ${meio}`}
+                  />
+                </div>
+              ) : undefined
+            }
+          />
+        ))}
       </div>
-      <p className="c27-nota">Slides 2 a 4 entram na produção de cada mês.</p>
-      <Legenda texto={legendaBase(d.car[v], d.e1.sub, ctaDaPeca(d, 1, v, u).fala, u)} />
+      <div className="c27-car-acoes">
+        <button type="button" className="c27-btn" onClick={salvarTodos} disabled={salvandoTodos}>
+          {salvandoTodos ? <Loader2 className="animate-spin" /> : <Download />}
+          {salvandoTodos ? "Gerando os 5 slides..." : "Salvar os 5 slides"}
+        </button>
+        <Legenda texto={legendaBase(d.car[v], d.e1.sub, ctaCar.fala, u)} />
+      </div>
     </>
   );
 
-  const estatico = (e: Estatico, base: "verde" | "branco", n: number) => (v: 0 | 1) => (
-    <>
-      <Arte
-        arquivo={`${d.iso}-estatico${n}-${letra(v)}`}
-        rotulo="Salvar arte"
-        tarja={preencher(e.tarja, u)}
-        imp={preencher(e.imp[v], u)}
-        sub={preencher(e.sub, u)}
-        cta={ctaDaPeca(d, n + 1, v, u).curto}
-        fundo={V[v].fundo ?? base}
-        chip={V[v].chip}
-        foto={foto}
-        rodape={rodape}
-      />
-      {nota(v)}
-      <Legenda
-        texto={legendaBase(`${e.tarja} ${e.imp[v]}`, e.sub, ctaDaPeca(d, n + 1, v, u).fala, u)}
-      />
-    </>
-  );
+  // ----- Posts estáticos
+  const estatico = (e: Estatico, base: "verde" | "branco", n: number) => {
+    const id = `p${n}`;
+    const cta = ctaDaPeca(d, n + 1, v, u);
+    return (
+      <div className="c27-duas c27-duas-arte">
+        <Arte
+          arquivo={`${d.iso}-post${n}-${letra}`}
+          rotulo="Salvar arte"
+          tarja={preencher(e.tarja, u)}
+          imp={preencher(e.imp[v], u)}
+          sub={preencher(e.sub, u)}
+          cta={cta.curto}
+          fundo={V.fundo ?? base}
+          chip={V.chip}
+          foto={fotoDe(id, true)}
+          rodape={rodape}
+          onFoto={(url) => onFoto(chave(id), url)}
+        />
+        <aside className="c27-lado">
+          <p className="c27-lado-t">Para postar</p>
+          <Legenda texto={legendaBase(`${e.tarja} ${e.imp[v]}`, e.sub, cta.fala, u)} />
+          {nota}
+        </aside>
+      </div>
+    );
+  };
+
+  const atual = PECAS.find((p) => p.id === peca)!;
 
   return (
     <div>
@@ -950,11 +1129,29 @@ function VistaDia({
         )}
       </div>
 
-      <div className="c27-ab">
-        <div className="c27-seg" role="group" aria-label="Versão do teste A/B">
-          {([0, 1] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={versao === v} onClick={() => setVersao(v)}>
-              Versão {letra(v)}
+      <div className="c27-ctrl">
+        <div className="c27-tabs" role="tablist" aria-label="Postagens do dia">
+          {PECAS.map(({ id, nome, tipo, Icone }, i) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={peca === id}
+              onClick={() => setPeca(id)}
+            >
+              <span className="c27-tab-n">{i + 1}</span>
+              <Icone />
+              <span className="c27-tab-tx">
+                <b>{nome}</b>
+                <small>{tipo}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="c27-seg c27-ver-seg" role="group" aria-label="Versão do teste A/B">
+          {([0, 1] as const).map((x) => (
+            <button key={x} type="button" aria-pressed={versao === x} onClick={() => setVersao(x)}>
+              Versão {x ? "B" : "A"}
             </button>
           ))}
         </div>
@@ -964,12 +1161,18 @@ function VistaDia({
         {d.ab.b.toLowerCase()}.
       </p>
 
-      <div className="c27-pecas" data-versao={versao}>
-        <Peca n={1} titulo="Reels" tipo="Roteiro para gravar" render={reel} />
-        <Peca n={2} titulo="Carrossel" tipo="Capa e fechamento" render={carrossel} />
-        <Peca n={3} titulo="Post 1" tipo="Arte pronta" render={estatico(d.e1, "branco", 1)} />
-        <Peca n={4} titulo="Post 2" tipo="Arte pronta" render={estatico(d.e2, "verde", 2)} />
-      </div>
+      <article className="c27-painel" role="tabpanel" aria-label={`${atual.nome}, versão ${letra}`}>
+        <header>
+          <small>
+            {atual.tipo} · versão {letra}
+          </small>
+          <h3>{atual.nome}</h3>
+        </header>
+        {peca === "reels" && reel()}
+        {peca === "carrossel" && carrossel()}
+        {peca === "post1" && estatico(d.e1, "branco", 1)}
+        {peca === "post2" && estatico(d.e2, "verde", 2)}
+      </article>
     </div>
   );
 }
