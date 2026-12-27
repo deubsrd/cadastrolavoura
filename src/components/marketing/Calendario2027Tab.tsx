@@ -91,13 +91,17 @@ type ArteProps = {
   selo?: string;
   foto?: string | null;
   rodape: string;
+  /** Título longo em várias linhas (carrossel). Quando vem, substitui a palavra de impacto. */
+  titulo?: string;
 };
 
 const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
-  ({ tarja, imp, sub, cta, fundo, chip, selo, foto, rodape }, ref) => {
+  ({ tarja, imp, sub, cta, fundo, chip, selo, foto, rodape, titulo }, ref) => {
     const escuro = fundo === "verde" || !!foto;
     const fsImp = Math.round(Math.min(220, 900 / (0.66 * Math.max(imp.length, 1))));
     const fsTarja = Math.round(Math.min(58, 820 / (0.62 * Math.max(tarja.length, 1))));
+    const nTit = titulo?.length ?? 0;
+    const fsTit = nTit <= 18 ? 132 : nTit <= 32 ? 112 : nTit <= 48 ? 96 : nTit <= 70 ? 82 : 68;
     const pilula: CSSProperties = {
       position: "absolute",
       top: 60,
@@ -187,7 +191,7 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
         </div>
         <div
           style={{
-            marginTop: 230,
+            marginTop: titulo ? 170 : 230,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -211,6 +215,28 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
           >
             {tarja}
           </div>
+          {titulo ? (
+            <div
+              style={{
+                marginTop: 18,
+                position: "relative",
+                zIndex: 2,
+                maxWidth: 960,
+                textAlign: "center",
+                fontSize: fsTit,
+                lineHeight: 1.02,
+                letterSpacing: -1,
+                color: LARANJA,
+                WebkitTextStroke: `${Math.round(fsTit * 0.08)}px ${CLARO}`,
+                paintOrder: "stroke fill",
+                transform: "rotate(-2deg)",
+                filter: "drop-shadow(0px 10px 18px rgba(26,36,32,0.28))",
+                textWrap: "balance",
+              }}
+            >
+              {titulo}
+            </div>
+          ) : (
           <div
             style={{
               marginTop: -14,
@@ -229,7 +255,9 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
           >
             {imp}
           </div>
+          )}
         </div>
+        {sub && (
         <div
           style={{
             marginTop: 48,
@@ -243,6 +271,7 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
         >
           {sub}
         </div>
+        )}
         <div
           style={{
             marginTop: "auto",
@@ -409,6 +438,7 @@ function Arte({
   arquivo,
   rotulo,
   etiqueta,
+  bloqueio,
   onFoto,
   extra,
   ...arte
@@ -421,6 +451,8 @@ function Arte({
   onFoto?: (url: string | null) => void;
   /** Campos extras abaixo da arte (texto dos slides do meio). */
   extra?: ReactNode;
+  /** Se vier, não salva e mostra este aviso (ex.: falta escrever o texto). */
+  bloqueio?: string;
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(0.3);
@@ -437,6 +469,7 @@ function Arte({
   }, []);
 
   async function salvar() {
+    if (bloqueio) return void toast.error(bloqueio);
     setSalvando(true);
     try {
       await entregarPng(await gerarPng(arte), `${arquivo}.png`);
@@ -947,17 +980,24 @@ function VistaDia({
   // ----- Carrossel: 5 slides, cada um com a sua foto
   const ctaCar = ctaDaPeca(d, 1, v, u);
   const tituloCar = preencher(d.car[v], u);
-  const slides: (ArteProps & { arquivo: string; etiqueta: string; id: string; meio?: number })[] = [
+  const slides: (ArteProps & {
+    arquivo: string;
+    etiqueta: string;
+    id: string;
+    meio?: number;
+    vazio?: boolean;
+  })[] = [
     {
       id: "s1",
       etiqueta: "1 · Capa",
       arquivo: `${d.iso}-carrossel-${letra}-1-capa`,
-      tarja: "Carrossel",
-      imp: "1 de 5",
-      sub: tituloCar,
-      cta: "Arraste pro lado",
+      tarja: d.tema,
+      imp: "",
+      titulo: tituloCar,
+      sub: "",
+      cta: "Arraste pro lado →",
       fundo: V.fundo ?? "verde",
-      selo: "Capa",
+      chip: "1/5",
       foto: fotoDe("s1", true),
       rodape,
     },
@@ -969,10 +1009,13 @@ function VistaDia({
         meio: n,
         etiqueta: `${n} · Conteúdo`,
         arquivo: `${d.iso}-carrossel-${letra}-${n}`,
-        tarja: t.trim() || "Carrossel",
-        imp: `${n} de 5`,
-        sub: tx.trim() || "Escreva o texto deste slide",
-        cta: "Arraste pro lado",
+        tarja: t.trim() || `Dica ${n - 1}`,
+        imp: "",
+        titulo: tx.trim() || "Escreva o texto deste slide",
+        vazio: !tx.trim(),
+        sub: "",
+        cta: n < 4 ? "Arraste pro lado →" : "Falta pouco →",
+        chip: `${n}/5`,
         fundo: (n % 2 ? "verde" : "branco") as "verde" | "branco",
         foto: fotoDe(`s${n}`, false),
         rodape: u.instagram || rodape,
@@ -987,7 +1030,7 @@ function VistaDia({
       sub: u.endereco,
       cta: ctaCar.curto,
       fundo: "branco",
-      selo: "Fechamento",
+      chip: "5/5",
       foto: fotoDe("s5", false),
       rodape: u.instagram,
     },
@@ -996,8 +1039,13 @@ function VistaDia({
   async function salvarTodos() {
     setSalvandoTodos(true);
     try {
+      const falta = slides.filter((x) => x.vazio).map((x) => x.meio);
+      if (falta.length) {
+        toast.error(`Escreva o texto do slide ${falta.join(", ")} antes de salvar.`);
+        return;
+      }
       const arquivos: File[] = [];
-      for (const { arquivo, etiqueta: _e, id: _i, meio: _m, ...arte } of slides) {
+      for (const { arquivo, etiqueta: _e, id: _i, meio: _m, vazio: _v, ...arte } of slides) {
         arquivos.push(dataUrlParaArquivo(await gerarPng(arte), `${arquivo}.png`));
       }
       await entregarVarios(arquivos);
@@ -1012,13 +1060,15 @@ function VistaDia({
     <>
       <p className="c27-gancho">{tituloCar}</p>
       <p className="c27-dica">
-        Cada slide aceita a sua foto. Nos slides 2 a 4, escreva o título e o texto embaixo da arte.
+        Cada slide aceita a sua foto. Nos slides 2 a 4, escreva a dica embaixo da arte: o título
+        vai na tarja verde e o texto vira a frase grande.
       </p>
       <div className="c27-slides" tabIndex={0} aria-label="Slides do carrossel">
-        {slides.map(({ id, meio, ...s }) => (
+        {slides.map(({ id, meio, vazio, ...s }) => (
           <Arte
             key={id}
             {...s}
+            bloqueio={vazio ? `Escreva o texto do slide ${meio} antes de salvar.` : undefined}
             rotulo="Salvar slide"
             onFoto={(url) => onFoto(chave(id), url)}
             extra={
@@ -1027,16 +1077,16 @@ function VistaDia({
                   <input
                     value={textos[chave(`t${meio}`)] ?? ""}
                     onChange={(e) => onTexto(chave(`t${meio}`), e.target.value)}
-                    placeholder="Título (tarja verde)"
+                    placeholder={`Título (ex.: Dica ${meio - 1})`}
                     maxLength={22}
                     aria-label={`Título do slide ${meio}`}
                   />
                   <textarea
                     value={textos[chave(`x${meio}`)] ?? ""}
                     onChange={(e) => onTexto(chave(`x${meio}`), e.target.value)}
-                    placeholder="Texto do slide"
+                    placeholder="Texto do slide (frase curta)"
                     rows={2}
-                    maxLength={120}
+                    maxLength={80}
                     aria-label={`Texto do slide ${meio}`}
                   />
                 </div>
