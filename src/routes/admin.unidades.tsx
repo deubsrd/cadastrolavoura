@@ -17,7 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isTransientDbError, withDbRetry } from "@/lib/db-retry";
-import { Plus, Trash2, Users, FileText, Pencil, ArrowRightLeft } from "lucide-react";
+import { Plus, Trash2, Users, FileText, Pencil, ArrowRightLeft, Building2, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
@@ -63,6 +63,8 @@ type SocioBrief = {
   email: string;
   telefone: string;
   cpf: string;
+  /** Todas as unidades do sócio (multifranqueado) */
+  unidades: string[];
 };
 
 function AdminUnidades() {
@@ -83,6 +85,48 @@ function AdminUnidades() {
   const [destinoId, setDestinoId] = useState("");
   const [savingTransfer, setSavingTransfer] = useState(false);
 
+  const [adicionando, setAdicionando] = useState<SocioBrief | null>(null);
+  const [novaUnidadeId, setNovaUnidadeId] = useState("");
+  const [savingAdd, setSavingAdd] = useState(false);
+
+  const erroMsg = (error: { message: string }) =>
+    isTransientDbError(error) ? "Conexão instável. Tente novamente." : error.message;
+
+  const adicionarUnidade = async () => {
+    if (!adicionando || !novaUnidadeId || savingAdd) return;
+    const nova = rows.find((r) => r.id === novaUnidadeId);
+    if (!nova) return;
+    setSavingAdd(true);
+    const { error } = await withDbRetry(() =>
+      supabase.rpc("socio_adicionar_unidade", { p_socio: adicionando.id, p_unidade: nova.id }),
+    );
+    setSavingAdd(false);
+    if (error) return toast.error(erroMsg(error));
+    setSocios((prev) =>
+      prev.map((x) => (x.id === adicionando.id ? { ...x, unidades: [...x.unidades, nova.id] } : x)),
+    );
+    toast.success(`${adicionando.nome_completo} agora também é dono da unidade ${nova.numero}.`);
+    setAdicionando(null);
+    setNovaUnidadeId("");
+  };
+
+  const removerUnidade = async (s: SocioBrief, unidadeId: string) => {
+    const u = rows.find((r) => r.id === unidadeId);
+    if (!confirm(`Tirar a unidade ${u?.numero ?? ""} de ${s.nome_completo}?`)) return;
+    const { error } = await withDbRetry(() =>
+      supabase.rpc("socio_remover_unidade", { p_socio: s.id, p_unidade: unidadeId }),
+    );
+    if (error) return toast.error(erroMsg(error));
+    if (unidadeId === selected?.id) {
+      setSocios((prev) => prev.filter((x) => x.id !== s.id));
+    } else {
+      setSocios((prev) =>
+        prev.map((x) => (x.id === s.id ? { ...x, unidades: x.unidades.filter((id) => id !== unidadeId) } : x)),
+      );
+    }
+    toast.success("Unidade removida do sócio.");
+  };
+
   const mudarFase = async (u: Unidade, fase: string) => {
     const { error } = await withDbRetry(() =>
       supabase.from("unidades").update({ fase }).eq("id", u.id),
@@ -101,10 +145,11 @@ function AdminUnidades() {
     if (!destino) return;
     setSavingTransfer(true);
     const { error } = await withDbRetry(() =>
-      supabase
-        .from("socios")
-        .update({ unidade_id: destino.id, numero_unidade: destino.numero })
-        .eq("id", transferindo.id),
+      supabase.rpc("socio_transferir_unidade", {
+        p_socio: transferindo.id,
+        p_de: selected.id,
+        p_para: destino.id,
+      }),
     );
     setSavingTransfer(false);
     if (error)
@@ -169,14 +214,24 @@ function AdminUnidades() {
     setSelected(u);
     setLoadingSocios(true);
     setSocios([]);
+    // Sócios vinculados à unidade (inclui multifranqueados) + todas as unidades de cada um
     const { data, error } = await supabase
-      .from("socios")
-      .select("id, nome_completo, tipo, email, telefone, cpf")
-      .eq("numero_unidade", u.numero)
-      .order("nome_completo");
+      .from("socio_unidades")
+      .select(
+        "socio:socios(id, nome_completo, tipo, email, telefone, cpf, vinculos:socio_unidades(unidade_id))",
+      )
+      .eq("unidade_id", u.id);
     setLoadingSocios(false);
     if (error) return toast.error(`Falha ao carregar sócios: ${error.message}`);
-    setSocios((data ?? []) as SocioBrief[]);
+    type Linha = {
+      socio: (Omit<SocioBrief, "unidades"> & { vinculos: { unidade_id: string }[] }) | null;
+    };
+    const lista = ((data ?? []) as unknown as Linha[])
+      .map((l) => l.socio)
+      .filter((x): x is NonNullable<Linha["socio"]> => !!x)
+      .map(({ vinculos, ...x }) => ({ ...x, unidades: vinculos.map((v) => v.unidade_id) }))
+      .sort((a, b) => a.nome_completo.localeCompare(b.nome_completo));
+    setSocios(lista);
   };
 
   const load = async () => {
@@ -436,7 +491,7 @@ function AdminUnidades() {
                       <TableHead>Tipo</TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>Telefone</TableHead>
-                      <TableHead>CPF</TableHead>
+                      <TableHead>Unidades</TableHead>
                       <TableHead className="text-right">Ações</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -451,18 +506,56 @@ function AdminUnidades() {
                         </TableCell>
                         <TableCell>{s.email}</TableCell>
                         <TableCell>{s.telefone}</TableCell>
-                        <TableCell>{s.cpf}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            {s.unidades.map((id) => {
+                              const u = rows.find((r) => r.id === id);
+                              return (
+                                <Badge
+                                  key={id}
+                                  variant={id === selected?.id ? "default" : "outline"}
+                                  className="gap-1"
+                                  title={u?.nome ?? undefined}
+                                >
+                                  {u?.numero ?? "?"}
+                                  {s.unidades.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => removerUnidade(s, id)}
+                                      aria-label={`Tirar a unidade ${u?.numero ?? ""}`}
+                                      className="opacity-60 hover:opacity-100"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setTransferindo(s);
-                              setDestinoId("");
-                            }}
-                          >
-                            <ArrowRightLeft className="mr-1 h-3 w-3" /> Transferir
-                          </Button>
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setTransferindo(s);
+                                setDestinoId("");
+                              }}
+                            >
+                              <ArrowRightLeft className="mr-1 h-3 w-3" /> Transferir
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setAdicionando(s);
+                                setNovaUnidadeId("");
+                              }}
+                            >
+                              <Building2 className="mr-1 h-3 w-3" /> Adicionar unidade
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -492,7 +585,7 @@ function AdminUnidades() {
             </SelectTrigger>
             <SelectContent>
               {rows
-                .filter((r) => r.id !== selected?.id)
+                .filter((r) => !transferindo?.unidades.includes(r.id))
                 .map((r) => (
                   <SelectItem key={r.id} value={r.id}>
                     {r.numero}
@@ -507,6 +600,41 @@ function AdminUnidades() {
             </Button>
             <Button onClick={transferir} disabled={!destinoId || savingTransfer}>
               {savingTransfer ? "Transferindo..." : "Transferir"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!adicionando} onOpenChange={(o) => !o && setAdicionando(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Adicionar unidade (multifranqueado)</DialogTitle>
+            <DialogDescription>
+              {adicionando?.nome_completo} continua nas unidades atuais e passa a ser dono também da
+              unidade escolhida. No app, ele troca de unidade por um seletor no menu.
+            </DialogDescription>
+          </DialogHeader>
+          <Select value={novaUnidadeId} onValueChange={setNovaUnidadeId}>
+            <SelectTrigger>
+              <SelectValue placeholder="Escolha a unidade" />
+            </SelectTrigger>
+            <SelectContent>
+              {rows
+                .filter((r) => !adicionando?.unidades.includes(r.id))
+                .map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.numero}
+                    {r.nome ? ` — ${r.nome}` : ""}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setAdicionando(null)} disabled={savingAdd}>
+              Cancelar
+            </Button>
+            <Button onClick={adicionarUnidade} disabled={!novaUnidadeId || savingAdd}>
+              {savingAdd ? "Adicionando..." : "Adicionar unidade"}
             </Button>
           </div>
         </DialogContent>

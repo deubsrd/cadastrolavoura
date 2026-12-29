@@ -18,7 +18,7 @@ export type NavItem = {
 export type NavGrupo = { titulo?: string; itens: NavItem[] };
 
 /** Casca visual do sistema (franqueadora e franqueado), na identidade do site. */
-export function Shell({ grupos, rotulo, onSair, rodape }: { grupos: NavGrupo[]; rotulo: string; onSair: () => void; rodape?: ReactNode }) {
+export function Shell({ grupos, rotulo, onSair, rodape, topo, topoMobile }: { grupos: NavGrupo[]; rotulo: string; onSair: () => void; rodape?: ReactNode; /** Conteúdo acima do menu (ex.: seletor de unidade) */ topo?: ReactNode; topoMobile?: ReactNode }) {
   const { pathname } = useLocation();
   const ativo = (it: NavItem) => !it.externo && (it.exato ? pathname === it.to : pathname === it.to || pathname.startsWith(`${it.to}/`));
 
@@ -56,6 +56,7 @@ export function Shell({ grupos, rotulo, onSair, rodape }: { grupos: NavGrupo[]; 
           <img src={logoBranca} alt="Lavoura" className="h-9 w-auto" />
           <p className="mt-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/55">{rotulo}</p>
         </div>
+        {topo}
         <nav className="relative flex-1 space-y-5">
           {grupos.map((g, i) => (
             <div key={i} className="space-y-1">
@@ -73,6 +74,7 @@ export function Shell({ grupos, rotulo, onSair, rodape }: { grupos: NavGrupo[]; 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="lv-mtop flex items-center justify-between px-4 py-3 md:hidden" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
           <img src={logoBranca} alt="Lavoura" className="h-7 w-auto" />
+          {topoMobile && <div className="ml-auto mr-2 min-w-0">{topoMobile}</div>}
           <button type="button" onClick={onSair} aria-label="Sair" className="rounded-full p-2 text-white/80">
             <LogOut className="h-4 w-4" />
           </button>
