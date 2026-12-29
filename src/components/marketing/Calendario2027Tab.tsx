@@ -1236,6 +1236,17 @@ function VistaDia({
   // ----- Carrossel: 5 slides, cada um com a sua foto
   const ctaCar = ctaDaPeca(d, 1, v, u);
   const tituloCar = preencher(d.car[v], u);
+  // Fechamento: chamada de engajamento (curte, comenta ou compartilha), alternando por dia.
+  const ENGAJA = [
+    { tarja: "Gostou?", texto: "Curte esse post pra ver mais conteúdo como esse.", cta: "Curte o post" },
+    { tarja: "Conta pra gente", texto: "Comenta aqui o que você achou desse post.", cta: "Comenta aqui" },
+    { tarja: "Manda pra alguém", texto: "Compartilha com quem precisa ver isso.", cta: "Compartilha" },
+  ];
+  const engaja = {
+    ...ENGAJA[(Number(d.iso.slice(8, 10)) + d.mes + v) % 3],
+    linha: u.unidade,
+  };
+
   // Os 3 modelos de tela dividida misturados no mesmo carrossel.
   const falas = d.roteiro[v].slice(0, 3).map((c) => preencher(c.fala, u));
   const slides: { id: string; etiqueta: string; arquivo: string; slide: SlideProps }[] = [
@@ -1279,10 +1290,7 @@ function VistaDia({
       arquivo: `${d.iso}-carrossel-${letra}-5-fechamento`,
       slide: {
         modelo: "B",
-        tarja: "Vem pra",
-        texto: u.unidade,
-        linha: u.endereco || undefined,
-        cta: ctaCar.curto,
+        ...engaja,
         pagina: "5/5",
         foto: fotoDe("s5", false),
         escuro: true,
