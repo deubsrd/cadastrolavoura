@@ -88,7 +88,7 @@ export async function publicarNoInstagram(opts: {
     const path = `midias/franquia/${unidadeId}/${data}/${nome}-${carimbo}.jpg`;
     const { error } = await supabase.storage
       .from("turbo-midias")
-      .upload(path, await pngParaJpeg(png), { contentType: "image/jpeg", upsert: true });
+      .upload(path, await pngParaJpeg(png), { contentType: "image/jpeg", upsert: false });
     if (error) throw error;
     urls.push(`${TURBO}/m/${path}`);
   }
