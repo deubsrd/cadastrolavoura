@@ -137,7 +137,7 @@ function MarketingPage() {
         </TabsContent>
 
         <TabsContent value="historico" className="mt-4">
-          <HistoricoTab />
+          <HistoricoTab unidadeId={unidadeId} />
         </TabsContent>
       </Tabs>
     </div>
@@ -331,33 +331,85 @@ function CalendarioTab() {
 // ---------------------------------------------------------------------------
 type HistoricoPost = {
   id: string;
-  pillar: string;
-  tarja: string | null;
-  impacto: string | null;
-  subtitulo: string | null;
-  cta: string | null;
-  caption: string | null;
-  status: string;
-  created_at: string;
-  image_url: string | null;
+  data_post: string;
+  peca: "carrossel" | "post1" | "post2";
+  versao: string;
+  slide: number;
+  titulo: string | null;
+  legenda: string | null;
+  image_path: string;
+  updated_at: string;
+  url?: string;
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Pronto",
-  error: "Erro",
+const PECA_NOME: Record<string, string> = {
+  carrossel: "Carrossel",
+  post1: "Post 1",
+  post2: "Post 2",
 };
 
-function HistoricoTab() {
+/** Agrupa as artes salvas por dia de postagem e por peça (o carrossel junta os slides). */
+function agrupar(posts: HistoricoPost[]) {
+  const grupos = new Map<string, HistoricoPost[]>();
+  for (const p of posts) {
+    const k = `${p.data_post}|${p.peca}|${p.versao}`;
+    grupos.set(k, [...(grupos.get(k) ?? []), p]);
+  }
+  return [...grupos.values()].map((g) => g.sort((a, b) => a.slide - b.slide));
+}
+
+function HistoricoTab({ unidadeId }: { unidadeId: string | null }) {
   const [posts, setPosts] = useState<HistoricoPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    invoke<{ posts: HistoricoPost[] }>("historico-posts", {})
-      .then((r) => setPosts(r.posts))
-      .catch((err) => setError(err instanceof Error ? err.message : "Erro ao carregar histórico."))
-      .finally(() => setLoading(false));
-  }, []);
+    if (!unidadeId) {
+      setLoading(false);
+      return;
+    }
+    (async () => {
+      const { data, error } = await supabase
+        .from("calendario_posts")
+        .select("id, data_post, peca, versao, slide, titulo, legenda, image_path, updated_at")
+        .eq("unidade_id", unidadeId)
+        .order("data_post", { ascending: false })
+        .order("peca")
+        .limit(300);
+      if (error) {
+        setError(error.message);
+        setLoading(false);
+        return;
+      }
+      const lista = (data ?? []) as HistoricoPost[];
+      if (lista.length) {
+        const { data: urls } = await supabase.storage
+          .from("marketing-posts")
+          .createSignedUrls(
+            lista.map((p) => p.image_path),
+            60 * 60,
+          );
+        const porPath = new Map((urls ?? []).map((u) => [u.path, u.signedUrl]));
+        lista.forEach((p) => (p.url = porPath.get(p.image_path) ?? undefined));
+      }
+      setPosts(lista);
+      setLoading(false);
+    })();
+  }, [unidadeId]);
+
+  async function apagar(grupo: HistoricoPost[]) {
+    if (!confirm("Tirar esta arte do histórico?")) return;
+    await supabase.storage.from("marketing-posts").remove(grupo.map((p) => p.image_path));
+    const { error } = await supabase
+      .from("calendario_posts")
+      .delete()
+      .in(
+        "id",
+        grupo.map((p) => p.id),
+      );
+    if (error) return toast.error(error.message);
+    setPosts((x) => x.filter((p) => !grupo.some((g) => g.id === p.id)));
+  }
 
   if (loading) {
     return (
@@ -374,67 +426,95 @@ function HistoricoTab() {
 
   if (posts.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Nenhum post por aqui ainda.
-      </p>
+      <Card>
+        <CardContent className="p-6 text-sm text-muted-foreground">
+          Nenhuma arte guardada ainda. Toda arte que você salvar no <b>Calendário 2027</b> (slides
+          do carrossel e posts) aparece aqui, para baixar de novo quando quiser.
+        </CardContent>
+      </Card>
     );
   }
 
   return (
     <div className="space-y-3">
-      {posts.map((post) => (
-        <Card key={post.id}>
-          <CardContent className="flex gap-4 p-4">
-            {post.image_url ? (
-              <img
-                src={post.image_url}
-                alt={post.impacto ?? "Post"}
-                className="h-20 w-20 shrink-0 rounded-md border border-border object-cover"
-              />
-            ) : (
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground">
-                <ImageIcon className="h-5 w-5" />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <Badge variant={post.pillar === "comprar" ? "default" : "secondary"}>
-                  {PILLAR_LABEL[post.pillar] ?? post.pillar}
-                </Badge>
-                <Badge variant="outline" className="text-xs">
-                  {STATUS_LABEL[post.status] ?? post.status}
-                </Badge>
-                <span className="text-xs text-muted-foreground">
-                  {new Date(post.created_at).toLocaleDateString("pt-BR", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </span>
-              </div>
-              {post.impacto && (
-                <p className="text-sm font-medium">
-                  {post.tarja && <span className="text-muted-foreground">{post.tarja} — </span>}
-                  {post.impacto}
-                </p>
-              )}
-              {post.caption && (
-                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{post.caption}</p>
-              )}
-              {post.image_url && (
-                <a
-                  href={post.image_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+      {agrupar(posts).map((g) => {
+        const p = g[0];
+        const data = new Date(`${p.data_post}T12:00:00`).toLocaleDateString("pt-BR", {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+        });
+        return (
+          <Card key={`${p.data_post}-${p.peca}-${p.versao}`}>
+            <CardContent className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge>{PECA_NOME[p.peca] ?? p.peca}</Badge>
+                <Badge variant="outline">Versão {p.versao}</Badge>
+                <span className="text-xs text-muted-foreground">Postagem de {data}</span>
+                <button
+                  type="button"
+                  onClick={() => apagar(g)}
+                  className="ml-auto text-xs text-muted-foreground hover:text-destructive"
                 >
-                  <Download className="h-3 w-3" /> Baixar PNG
-                </a>
+                  Tirar do histórico
+                </button>
+              </div>
+              {p.titulo && <p className="text-sm font-semibold">{p.titulo}</p>}
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {g.map((x) =>
+                  x.url ? (
+                    <a
+                      key={x.id}
+                      href={x.url}
+                      download
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group relative shrink-0"
+                      title="Baixar PNG"
+                    >
+                      <img
+                        src={x.url}
+                        alt={`${PECA_NOME[x.peca]}${x.slide ? ` slide ${x.slide}` : ""}`}
+                        className="h-36 w-auto rounded-md border border-border"
+                        style={{ aspectRatio: "4 / 5" }}
+                      />
+                      <span className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded bg-black/60 py-1 text-[11px] font-semibold text-white opacity-90">
+                        <Download className="h-3 w-3" />
+                        {x.slide ? `Slide ${x.slide}` : "Baixar"}
+                      </span>
+                    </a>
+                  ) : (
+                    <div
+                      key={x.id}
+                      className="flex h-36 w-28 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground"
+                    >
+                      <ImageIcon className="h-5 w-5" />
+                    </div>
+                  ),
+                )}
+              </div>
+              {p.legenda && (
+                <div className="flex items-start gap-2">
+                  <p className="line-clamp-2 flex-1 whitespace-pre-line text-xs text-muted-foreground">
+                    {p.legenda}
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(p.legenda ?? "")
+                        .then(() => toast.success("Legenda copiada"))
+                    }
+                  >
+                    Copiar legenda
+                  </Button>
+                </div>
               )}
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }

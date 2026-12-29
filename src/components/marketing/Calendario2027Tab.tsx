@@ -8,7 +8,9 @@
  */
 import {
   Fragment,
+  createContext,
   forwardRef,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -237,40 +239,40 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
               {titulo}
             </div>
           ) : (
-          <div
-            style={{
-              marginTop: -14,
-              position: "relative",
-              zIndex: 2,
-              fontSize: fsImp,
-              lineHeight: 1.05,
-              letterSpacing: -2,
-              color: LARANJA,
-              WebkitTextStroke: `${Math.round(fsImp * 0.085)}px ${CLARO}`,
-              paintOrder: "stroke fill",
-              transform: "rotate(-3deg)",
-              filter: "drop-shadow(0px 10px 18px rgba(26,36,32,0.28))",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {imp}
-          </div>
+            <div
+              style={{
+                marginTop: -14,
+                position: "relative",
+                zIndex: 2,
+                fontSize: fsImp,
+                lineHeight: 1.05,
+                letterSpacing: -2,
+                color: LARANJA,
+                WebkitTextStroke: `${Math.round(fsImp * 0.085)}px ${CLARO}`,
+                paintOrder: "stroke fill",
+                transform: "rotate(-3deg)",
+                filter: "drop-shadow(0px 10px 18px rgba(26,36,32,0.28))",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {imp}
+            </div>
           )}
         </div>
         {sub && (
-        <div
-          style={{
-            marginTop: 48,
-            fontSize: 50,
-            fontWeight: 800,
-            textAlign: "center",
-            maxWidth: 860,
-            lineHeight: 1.3,
-            zIndex: 1,
-          }}
-        >
-          {sub}
-        </div>
+          <div
+            style={{
+              marginTop: 48,
+              fontSize: 50,
+              fontWeight: 800,
+              textAlign: "center",
+              maxWidth: 860,
+              lineHeight: 1.3,
+              zIndex: 1,
+            }}
+          >
+            {sub}
+          </div>
         )}
         <div
           style={{
@@ -347,7 +349,8 @@ type SlideProps = {
 const SlideCarrossel = forwardRef<HTMLDivElement, SlideProps>(
   ({ modelo, tarja, numero, texto, linha, cta, pagina, foto, escuro, destaque }, ref) => {
     const n = texto.length;
-    const fs = modelo === "B" ? (n <= 40 ? 60 : n <= 70 ? 52 : 46) : n <= 40 ? 66 : n <= 70 ? 56 : 50;
+    const fs =
+      modelo === "B" ? (n <= 40 ? 60 : n <= 70 ? 52 : 46) : n <= 40 ? 66 : n <= 70 ? 56 : 50;
     const corFundo = escuro ? VERDE : CLARO;
     const corTexto = escuro ? CLARO : VERDE;
     const logo = escuro ? logoBranca : logoEscura;
@@ -425,7 +428,11 @@ const SlideCarrossel = forwardRef<HTMLDivElement, SlideProps>(
           gap: vertical ? 22 : 16,
         }}
       >
-        <img src={modelo === "C" ? logoEscura : logo} alt="Lavoura" style={{ height: 60, width: "auto" }} />
+        <img
+          src={modelo === "C" ? logoEscura : logo}
+          alt="Lavoura"
+          style={{ height: 60, width: "auto" }}
+        />
         <span
           style={{
             background: LARANJA,
@@ -643,6 +650,45 @@ function baixarArquivo(nome: string, conteudo: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+// ---------------------------------------------------------------------------
+// Histórico: cada arte salva também fica guardada na aba Histórico.
+// ---------------------------------------------------------------------------
+export type Registro = {
+  data: string;
+  peca: "carrossel" | "post1" | "post2";
+  versao: "A" | "B";
+  slide?: number;
+  titulo: string;
+  legenda: string;
+};
+type Registrar = (r: Registro, png: string, arquivo: string) => Promise<void>;
+const RegistroCtx = createContext<Registrar | null>(null);
+
+/** Sobe o PNG para a pasta da unidade e grava (ou atualiza) a linha do histórico. */
+async function guardarNoHistorico(unidadeId: string, r: Registro, png: string, arquivo: string) {
+  const path = `unidade/${unidadeId}/${r.data}/${arquivo}.png`;
+  const blob = await (await fetch(png)).blob();
+  const up = await supabase.storage
+    .from("marketing-posts")
+    .upload(path, blob, { upsert: true, contentType: "image/png" });
+  if (up.error) throw up.error;
+  const { error } = await supabase.from("calendario_posts").upsert(
+    {
+      unidade_id: unidadeId,
+      data_post: r.data,
+      peca: r.peca,
+      versao: r.versao,
+      slide: r.slide ?? 0,
+      titulo: r.titulo,
+      legenda: r.legenda,
+      image_path: path,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "unidade_id,data_post,peca,versao,slide" },
+  );
+  if (error) throw error;
+}
+
 /**
  * Lê a foto escolhida como data URL, já reduzida (lado maior até 1600 px).
  * Data URL e não blob: a exportação em PNG (html-to-image com cacheBust) não
@@ -666,13 +712,7 @@ async function lerFoto(arquivo: File): Promise<string> {
 }
 
 /** Botões para escolher, trocar ou tirar a foto de uma arte. */
-function FotoBotoes({
-  tem,
-  onFoto,
-}: {
-  tem: boolean;
-  onFoto: (url: string | null) => void;
-}) {
+function FotoBotoes({ tem, onFoto }: { tem: boolean; onFoto: (url: string | null) => void }) {
   return (
     <div className="c27-fotob">
       <label>
@@ -684,8 +724,7 @@ function FotoBotoes({
           className="sr-only"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f)
-              lerFoto(f).then(onFoto, () => toast.error("Não foi possível abrir essa foto."));
+            if (f) lerFoto(f).then(onFoto, () => toast.error("Não foi possível abrir essa foto."));
             e.target.value = "";
           }}
         />
@@ -706,6 +745,7 @@ function Arte({
   etiqueta,
   onFoto,
   slide,
+  registro,
   ...arte
 }: ArteProps & {
   arquivo: string;
@@ -716,6 +756,8 @@ function Arte({
   onFoto?: (url: string | null) => void;
   /** Slide do carrossel (tela dividida) no lugar da arte cheia. */
   slide?: SlideProps;
+  /** Dados para guardar a arte salva no Histórico. */
+  registro?: Registro;
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(0.3);
@@ -731,10 +773,13 @@ function Arte({
     return () => ro.disconnect();
   }, []);
 
+  const registrar = useContext(RegistroCtx);
   async function salvar() {
     setSalvando(true);
     try {
-      await entregarPng(await gerarPng(arte, slide), `${arquivo}.png`);
+      const png = await gerarPng(arte, slide);
+      await entregarPng(png, `${arquivo}.png`);
+      if (registro && registrar) void registrar(registro, png, arquivo);
     } catch {
       toast.error("Não foi possível gerar a imagem. Tente trocar a foto.");
     } finally {
@@ -902,6 +947,17 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
   }, [unidadeId]);
 
   const ano = useMemo(() => gerarAno(u), [u]);
+
+  /** Guarda no Histórico cada arte salva (só com a unidade carregada). */
+  const registrar: Registrar | null = unidadeId
+    ? async (r, png, arquivo) => {
+        try {
+          await guardarNoHistorico(unidadeId, r, png, arquivo);
+        } catch (e) {
+          console.error("Histórico:", e);
+        }
+      }
+    : null;
   const dia = ano.find((d) => d.iso === data) ?? ano[0];
   const faltaDado = !u.endereco || !u.whatsapp || !u.instagram;
 
@@ -987,151 +1043,157 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
   );
 
   return (
-    <div className="c27" ref={topo}>
-      <Bolhas />
-      <div className="c27-in">
-        <div className="c27-acoes">
-          <button type="button" onClick={() => setGaveta("unidade")}>
-            <Store />
-            <span>
-              <b>{u.unidade}</b>
-              <small>{faltaDado ? "Complete os dados" : "Dados da unidade"}</small>
-            </span>
-            {faltaDado && <i className="c27-alerta" aria-hidden="true" />}
-          </button>
-          <button type="button" onClick={() => setGaveta("exportar")}>
-            <FileSpreadsheet />
-            <span>
-              <b>Exportar</b>
-              <small>Mês ou ano</small>
-            </span>
-          </button>
-        </div>
-
-        <div className="c27-seg" role="group" aria-label="Visão do calendário">
-          {VISOES.map(([v, nome]) => (
-            <button key={v} type="button" aria-pressed={visao === v} onClick={() => setVisao(v)}>
-              {nome}
+    <RegistroCtx.Provider value={registrar}>
+      <div className="c27" ref={topo}>
+        <Bolhas />
+        <div className="c27-in">
+          <div className="c27-acoes">
+            <button type="button" onClick={() => setGaveta("unidade")}>
+              <Store />
+              <span>
+                <b>{u.unidade}</b>
+                <small>{faltaDado ? "Complete os dados" : "Dados da unidade"}</small>
+              </span>
+              {faltaDado && <i className="c27-alerta" aria-hidden="true" />}
             </button>
-          ))}
+            <button type="button" onClick={() => setGaveta("exportar")}>
+              <FileSpreadsheet />
+              <span>
+                <b>Exportar</b>
+                <small>Mês ou ano</small>
+              </span>
+            </button>
+          </div>
+
+          <div className="c27-seg" role="group" aria-label="Visão do calendário">
+            {VISOES.map(([v, nome]) => (
+              <button key={v} type="button" aria-pressed={visao === v} onClick={() => setVisao(v)}>
+                {nome}
+              </button>
+            ))}
+          </div>
+
+          {visao === "dia" && (
+            <VistaDia
+              dia={dia}
+              ano={ano}
+              u={u}
+              foto={foto}
+              fotos={fotos}
+              onFoto={(k, url) => setFotos((f) => ({ ...f, [k]: url }))}
+              onPasso={passo}
+              onDia={irPara}
+            />
+          )}
+          {visao === "mes" && (
+            <VistaMes mes={mes} ano={ano} data={data} onMes={setMes} onDia={abrirDia} />
+          )}
+          {visao === "ano" && <VistaAno ano={ano} u={u} mesInicial={mes} onDia={abrirDia} />}
         </div>
 
-        {visao === "dia" && (
-          <VistaDia
-            dia={dia}
-            ano={ano}
-            u={u}
-            foto={foto}
-            fotos={fotos}
-            onFoto={(k, url) => setFotos((f) => ({ ...f, [k]: url }))}
-            onPasso={passo}
-            onDia={irPara}
-          />
-        )}
-        {visao === "mes" && (
-          <VistaMes mes={mes} ano={ano} data={data} onMes={setMes} onDia={abrirDia} />
-        )}
-        {visao === "ano" && <VistaAno ano={ano} u={u} mesInicial={mes} onDia={abrirDia} />}
-      </div>
-
-      <Drawer open={gaveta !== null} onOpenChange={(o) => !o && setGaveta(null)}>
-        <DrawerContent className="c27-gaveta">
-          <div className="c27-gaveta-in">
-            {gaveta === "exportar" ? (
-              <>
-                <DrawerTitle className="c27-gaveta-t">Exportar calendário</DrawerTitle>
-                <DrawerDescription className="c27-gaveta-d">
-                  Planilha com as postagens e os roteiros dos Reels, já com os dados da sua unidade.
-                  Abre no Excel e no Google Planilhas.
-                </DrawerDescription>
-                <button type="button" className="lvh-btn lvh-btn-on" onClick={() => exportar(mes)}>
-                  <span className="lvh-ico">
-                    <CalendarDays className="h-5 w-5" />
-                  </span>
-                  <span className="lvh-txt">
-                    <b>{MESES[mes]} de 2027</b>
-                    <small>{ano.filter((d) => d.mes === mes).length} dias</small>
-                  </span>
-                  <Download className="h-5 w-5" />
-                </button>
-                <button type="button" className="lvh-btn" onClick={() => exportar(-1)}>
-                  <span className="lvh-ico">
-                    <FileSpreadsheet className="h-5 w-5" />
-                  </span>
-                  <span className="lvh-txt">
-                    <b>Ano inteiro</b>
-                    <small>365 dias</small>
-                  </span>
-                  <Download className="h-5 w-5" />
-                </button>
-              </>
-            ) : (
-              <>
-                <DrawerTitle className="c27-gaveta-t">Dados da unidade</DrawerTitle>
-                <DrawerDescription className="c27-gaveta-d">
-                  Preencha uma vez: vale para todas as artes e legendas do ano.
-                </DrawerDescription>
-                <div className="c27-campos">
-                  {campo("unidade", "Nome da unidade", "Lavoura Caimbé")}
-                  {campo("endereco", "Endereço", "Av. Gen. Ataíde Teive, 4412, Caimbé")}
-                  {campo("whatsapp", "WhatsApp", "(95) 99999-9999", "tel")}
-                  {campo("instagram", "Instagram", "@lavouracaimbebv")}
-                  {campo("preco", "Preço do ciclo", "R$ 16,90")}
-                  {campo("preco_terca", "Preço na terça", "R$ 13,90")}
-                </div>
-                <div className="c27-foto">
-                  {foto ? <img src={foto} alt="Foto usada nas artes" /> : <ImageIcon />}
-                  <div>
-                    <b>Foto padrão</b>
-                    <small>
-                      Entra na capa e nos posts que ainda não têm foto própria. Cada slide e cada post
-                      também aceita a sua foto.
-                    </small>
-                    <div className="c27-foto-b">
-                      <label>
-                        {foto ? "Trocar" : "Escolher foto"}
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className="sr-only"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f)
-                              lerFoto(f).then(setFoto, () =>
-                                toast.error("Não foi possível abrir essa foto."),
-                              );
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
-                      {foto && (
-                        <button type="button" onClick={() => setFoto(null)}>
-                          Remover
-                        </button>
-                      )}
+        <Drawer open={gaveta !== null} onOpenChange={(o) => !o && setGaveta(null)}>
+          <DrawerContent className="c27-gaveta">
+            <div className="c27-gaveta-in">
+              {gaveta === "exportar" ? (
+                <>
+                  <DrawerTitle className="c27-gaveta-t">Exportar calendário</DrawerTitle>
+                  <DrawerDescription className="c27-gaveta-d">
+                    Planilha com as postagens e os roteiros dos Reels, já com os dados da sua
+                    unidade. Abre no Excel e no Google Planilhas.
+                  </DrawerDescription>
+                  <button
+                    type="button"
+                    className="lvh-btn lvh-btn-on"
+                    onClick={() => exportar(mes)}
+                  >
+                    <span className="lvh-ico">
+                      <CalendarDays className="h-5 w-5" />
+                    </span>
+                    <span className="lvh-txt">
+                      <b>{MESES[mes]} de 2027</b>
+                      <small>{ano.filter((d) => d.mes === mes).length} dias</small>
+                    </span>
+                    <Download className="h-5 w-5" />
+                  </button>
+                  <button type="button" className="lvh-btn" onClick={() => exportar(-1)}>
+                    <span className="lvh-ico">
+                      <FileSpreadsheet className="h-5 w-5" />
+                    </span>
+                    <span className="lvh-txt">
+                      <b>Ano inteiro</b>
+                      <small>365 dias</small>
+                    </span>
+                    <Download className="h-5 w-5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <DrawerTitle className="c27-gaveta-t">Dados da unidade</DrawerTitle>
+                  <DrawerDescription className="c27-gaveta-d">
+                    Preencha uma vez: vale para todas as artes e legendas do ano.
+                  </DrawerDescription>
+                  <div className="c27-campos">
+                    {campo("unidade", "Nome da unidade", "Lavoura Caimbé")}
+                    {campo("endereco", "Endereço", "Av. Gen. Ataíde Teive, 4412, Caimbé")}
+                    {campo("whatsapp", "WhatsApp", "(95) 99999-9999", "tel")}
+                    {campo("instagram", "Instagram", "@lavouracaimbebv")}
+                    {campo("preco", "Preço do ciclo", "R$ 16,90")}
+                    {campo("preco_terca", "Preço na terça", "R$ 13,90")}
+                  </div>
+                  <div className="c27-foto">
+                    {foto ? <img src={foto} alt="Foto usada nas artes" /> : <ImageIcon />}
+                    <div>
+                      <b>Foto padrão</b>
+                      <small>
+                        Entra na capa e nos posts que ainda não têm foto própria. Cada slide e cada
+                        post também aceita a sua foto.
+                      </small>
+                      <div className="c27-foto-b">
+                        <label>
+                          {foto ? "Trocar" : "Escolher foto"}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="sr-only"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f)
+                                lerFoto(f).then(setFoto, () =>
+                                  toast.error("Não foi possível abrir essa foto."),
+                                );
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                        {foto && (
+                          <button type="button" onClick={() => setFoto(null)}>
+                            Remover
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <p className="c27-gaveta-d">
-                  {[u.bairro, u.cidade].filter(Boolean).join(", ")} ·{" "}
-                  {u.delivery ? "com delivery" : "sem delivery"}. Esses dados vêm do cadastro da
-                  unidade.
-                </p>
-                <button
-                  type="button"
-                  className="c27-btn"
-                  onClick={salvar}
-                  disabled={!unidadeId || salvando || !alterado}
-                >
-                  {salvando ? <Loader2 className="animate-spin" /> : <Save />}
-                  {alterado || !unidadeId ? "Salvar dados" : "Dados salvos"}
-                </button>
-              </>
-            )}
-          </div>
-        </DrawerContent>
-      </Drawer>
-    </div>
+                  <p className="c27-gaveta-d">
+                    {[u.bairro, u.cidade].filter(Boolean).join(", ")} ·{" "}
+                    {u.delivery ? "com delivery" : "sem delivery"}. Esses dados vêm do cadastro da
+                    unidade.
+                  </p>
+                  <button
+                    type="button"
+                    className="c27-btn"
+                    onClick={salvar}
+                    disabled={!unidadeId || salvando || !alterado}
+                  >
+                    {salvando ? <Loader2 className="animate-spin" /> : <Save />}
+                    {alterado || !unidadeId ? "Salvar dados" : "Dados salvos"}
+                  </button>
+                </>
+              )}
+            </div>
+          </DrawerContent>
+        </Drawer>
+      </div>
+    </RegistroCtx.Provider>
   );
 }
 
@@ -1180,7 +1242,7 @@ function VistaDia({
   const v = versao;
   const V = variacao(d, v, u);
   const rodape = `${u.unidade}${u.endereco ? ` · ${u.endereco}` : ""}`;
-  const letra = v ? "B" : "A";
+  const letra: "A" | "B" = v ? "B" : "A";
   const nota = V.nota && <p className="c27-nota">{V.nota}</p>;
   const chave = (p: string) => `${d.iso}|${letra}|${p}`;
   /** Foto da arte: a escolhida para ela, senão a padrão (só onde a padrão entra). */
@@ -1236,11 +1298,33 @@ function VistaDia({
   // ----- Carrossel: 5 slides, cada um com a sua foto
   const ctaCar = ctaDaPeca(d, 1, v, u);
   const tituloCar = preencher(d.car[v], u);
+  const registrar = useContext(RegistroCtx);
+  const legCar = legendaBase(d.car[v], d.e1.sub, ctaCar.fala, u);
+  const regCar = (n: number): Registro => ({
+    data: d.iso,
+    peca: "carrossel",
+    versao: letra,
+    slide: n,
+    titulo: tituloCar,
+    legenda: legCar,
+  });
   // Fechamento: chamada de engajamento (curte, comenta ou compartilha), alternando por dia.
   const ENGAJA = [
-    { tarja: "Gostou?", texto: "Curte esse post pra ver mais conteúdo como esse.", cta: "Curte o post" },
-    { tarja: "Conta pra gente", texto: "Comenta aqui o que você achou desse post.", cta: "Comenta aqui" },
-    { tarja: "Manda pra alguém", texto: "Compartilha com quem precisa ver isso.", cta: "Compartilha" },
+    {
+      tarja: "Gostou?",
+      texto: "Curte esse post pra ver mais conteúdo como esse.",
+      cta: "Curte o post",
+    },
+    {
+      tarja: "Conta pra gente",
+      texto: "Comenta aqui o que você achou desse post.",
+      cta: "Comenta aqui",
+    },
+    {
+      tarja: "Manda pra alguém",
+      texto: "Compartilha com quem precisa ver isso.",
+      cta: "Compartilha",
+    },
   ];
   const engaja = {
     ...ENGAJA[(Number(d.iso.slice(8, 10)) + d.mes + v) % 3],
@@ -1305,10 +1389,14 @@ function VistaDia({
     setSalvandoTodos(true);
     try {
       const arquivos: File[] = [];
+      const pngs: string[] = [];
       for (const { arquivo, slide } of slides) {
-        arquivos.push(dataUrlParaArquivo(await gerarPng(semArte, slide), `${arquivo}.png`));
+        const png = await gerarPng(semArte, slide);
+        pngs.push(png);
+        arquivos.push(dataUrlParaArquivo(png, `${arquivo}.png`));
       }
       await entregarVarios(arquivos);
+      if (registrar) slides.forEach((x, i) => void registrar(regCar(i + 1), pngs[i], x.arquivo));
     } catch {
       toast.error("Não foi possível gerar os slides. Tente trocar alguma foto.");
     } finally {
@@ -1323,9 +1411,10 @@ function VistaDia({
         Os 5 slides já estão prontos para postar. Se quiser, coloque uma foto em cada um.
       </p>
       <div className="c27-slides" tabIndex={0} aria-label="Slides do carrossel">
-        {slides.map(({ id, etiqueta, arquivo, slide }) => (
+        {slides.map(({ id, etiqueta, arquivo, slide }, i) => (
           <Arte
             key={id}
+            registro={regCar(i + 1)}
             {...semArte}
             slide={slide}
             etiqueta={etiqueta}
@@ -1340,7 +1429,7 @@ function VistaDia({
           {salvandoTodos ? <Loader2 className="animate-spin" /> : <Download />}
           {salvandoTodos ? "Gerando os 5 slides..." : "Salvar os 5 slides"}
         </button>
-        <Legenda texto={legendaBase(d.car[v], d.e1.sub, ctaCar.fala, u)} />
+        <Legenda texto={legCar} />
       </div>
     </>
   );
@@ -1363,6 +1452,13 @@ function VistaDia({
           foto={fotoDe(id, true)}
           rodape={rodape}
           onFoto={(url) => onFoto(chave(id), url)}
+          registro={{
+            data: d.iso,
+            peca: n === 1 ? "post1" : "post2",
+            versao: letra,
+            titulo: `${preencher(e.tarja, u)} ${preencher(e.imp[v], u)}`,
+            legenda: legendaBase(`${e.tarja} ${e.imp[v]}`, e.sub, cta.fala, u),
+          }}
         />
         <aside className="c27-lado">
           <p className="c27-lado-t">Para postar</p>

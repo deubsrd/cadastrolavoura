@@ -47,6 +47,59 @@ export type Database = {
           },
         ]
       }
+      calendario_posts: {
+        Row: {
+          id: string
+          unidade_id: string
+          data_post: string
+          peca: string
+          versao: string
+          slide: number
+          titulo: string | null
+          legenda: string | null
+          image_path: string
+          criado_por: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          unidade_id: string
+          data_post: string
+          peca: string
+          versao: string
+          slide?: number
+          titulo?: string | null
+          legenda?: string | null
+          image_path: string
+          criado_por?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          unidade_id?: string
+          data_post?: string
+          peca?: string
+          versao?: string
+          slide?: number
+          titulo?: string | null
+          legenda?: string | null
+          image_path?: string
+          criado_por?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendario_posts_unidade_id_fkey"
+            columns: ["unidade_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       camisa_pedidos: {
         Row: {
           created_at: string
