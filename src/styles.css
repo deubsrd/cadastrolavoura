@@ -353,7 +353,7 @@
 .c27-chips span { padding: 4px 12px; border-radius: 999px; border: 1.5px solid rgba(253,253,253,.2); font-size: 12.5px; font-weight: 800; }
 
 /* barra de controle: qual postagem + qual versão (fica presa no topo ao rolar) */
-.c27-ctrl { position: sticky; top: 0; z-index: 5; display: grid; gap: 8px; margin: 18px -16px 0; padding: 10px 16px; background: rgba(26,36,32,.94); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(253,253,253,.08); }
+.c27-ctrl { position: relative; z-index: 5; display: grid; gap: 8px; margin: 18px -16px 0; padding: 10px 16px; background: rgba(26,36,32,.94); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(253,253,253,.08); }
 .c27-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .c27-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 64px; padding: 8px 4px; border-radius: 16px; border: 2px solid rgba(253,253,253,.14); background: rgba(253,253,253,.06); color: rgba(253,253,253,.8); transition: background .15s, border-color .15s; }
 .c27-tabs button svg { width: 20px; height: 20px; color: var(--lv-az); }
@@ -476,7 +476,8 @@
   .c27-grade button span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 700; line-height: 1.25; }
 }
 @media (min-width: 700px) {
-  .c27-ctrl { grid-template-columns: minmax(0, 1fr) 240px; align-items: center; margin-inline: -24px; padding-inline: 24px; }
+  /* no celular a barra fica no lugar dela (embaixo dos cabeçalhos do app ela tomava o meio da tela); em tela larga ela acompanha a rolagem */
+  .c27-ctrl { position: sticky; top: 0; grid-template-columns: minmax(0, 1fr) 240px; align-items: center; margin-inline: -24px; padding-inline: 24px; }
   .c27-tabs button { flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 58px; padding: 8px 12px; }
   .c27-tab-n { position: static; display: flex; width: 22px; height: 22px; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: rgba(253,253,253,.12); opacity: 1; }
   .c27-tabs button[aria-selected="true"] .c27-tab-n { background: var(--lv-lj); color: #fff; }
