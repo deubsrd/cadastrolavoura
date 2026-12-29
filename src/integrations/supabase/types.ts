@@ -2273,6 +2273,40 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      instagram_da_unidade: {
+        Args: { p_unidade: string }
+        Returns: { conta_id: string; username: string | null; foto_url: string | null; conectado_em: string | null }[]
+      }
+      programar_post_unidade: {
+        Args: {
+          p_unidade: string
+          p_tipo: string
+          p_legenda: string
+          p_quando: string | null
+          p_urls: string[]
+          p_titulo?: string | null
+        }
+        Returns: string
+      }
+      posts_instagram_unidade: {
+        Args: { p_unidade: string }
+        Returns: {
+          id: string
+          tipo: string
+          titulo: string | null
+          legenda: string | null
+          agendado_para: string | null
+          status: string
+          permalink: string | null
+          erro: string | null
+          publicado_em: string | null
+          capa: string | null
+          imagens: number
+        }[]
+      }
+      cancelar_post_unidade: { Args: { p_post: string }; Returns: undefined }
+      desconectar_instagram_unidade: { Args: { p_unidade: string }; Returns: undefined }
+      pode_instagram_unidade: { Args: { p_unidade: string }; Returns: boolean }
       socio_adicionar_unidade: { Args: { p_socio: string; p_unidade: string }; Returns: undefined }
       socio_transferir_unidade: {
         Args: { p_socio: string; p_de: string; p_para: string }

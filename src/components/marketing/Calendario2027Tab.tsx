@@ -22,6 +22,7 @@ import {
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
 import {
+  CalendarClock,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -32,6 +33,8 @@ import {
   FileSpreadsheet,
   ImageIcon,
   Images,
+  Instagram,
+  Send,
   LayoutGrid,
   Loader2,
   Save,
@@ -43,6 +46,13 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { exportarPng } from "@/components/marketing/AnuncioTemplate";
+import {
+  conectarInstagram,
+  contaDaUnidade,
+  desconectarInstagram,
+  publicarNoInstagram,
+  type ContaInstagram,
+} from "@/lib/instagram";
 import logoEscura from "@/assets/lavoura-logo-escura.svg";
 import logoBranca from "@/assets/lavoura-logo-branca.svg";
 import {
@@ -838,6 +848,148 @@ function BotaoCopiar({
   );
 }
 
+// ---------------------------------------------------------------------------
+// Instagram da unidade: programar post ou postar agora (fila do Lavoura Turbo)
+// ---------------------------------------------------------------------------
+type InstaEstado = {
+  unidadeId: string | null;
+  conta: ContaInstagram | null;
+  carregado: boolean;
+};
+const InstaCtx = createContext<InstaEstado>({ unidadeId: null, conta: null, carregado: false });
+
+/** Próximo horário cheio daqui a pelo menos 30 minutos, no fuso do aparelho. */
+function proximaHora(): Date {
+  const d = new Date(Date.now() + 30 * 60_000);
+  d.setMinutes(0, 0, 0);
+  d.setHours(d.getHours() + 1);
+  return d;
+}
+const paraInput = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+function PublicarBotoes({
+  data,
+  titulo,
+  legenda,
+  gerar,
+  rotulo,
+}: {
+  /** Dia da postagem no calendário (AAAA-MM-DD): sugere o horário. */
+  data: string;
+  titulo: string;
+  legenda: string;
+  /** Gera as imagens na hora de publicar. */
+  gerar: () => Promise<{ png: string; nome: string }[]>;
+  /** "carrossel" ou "post", só para os textos. */
+  rotulo: string;
+}) {
+  const { unidadeId, conta, carregado } = useContext(InstaCtx);
+  const [aberto, setAberto] = useState<"programar" | "agora" | "conectar" | null>(null);
+  const [quando, setQuando] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  function abrir(modo: "programar" | "agora") {
+    if (!unidadeId) return void toast.error("Abra pelo acesso da sua unidade para postar.");
+    if (!conta) return setAberto("conectar");
+    if (modo === "programar") {
+      const sugestao = new Date(`${data}T12:00:00`);
+      setQuando(paraInput(sugestao.getTime() > Date.now() + 15 * 60_000 ? sugestao : proximaHora()));
+    }
+    setAberto(modo);
+  }
+
+  async function enviar() {
+    if (!unidadeId) return;
+    const alvo = aberto === "programar" ? new Date(quando) : null;
+    if (alvo && (Number.isNaN(alvo.getTime()) || alvo.getTime() < Date.now() + 60_000))
+      return void toast.error("Escolha um horário daqui para frente.");
+    setEnviando(true);
+    try {
+      const pngs = await gerar();
+      await publicarNoInstagram({ unidadeId, data, pngs, legenda, titulo, quando: alvo });
+      setAberto(null);
+      toast.success(
+        alvo
+          ? `Programado para ${alvo.toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}. Acompanhe na aba Histórico.`
+          : "Enviado! Em até 1 minuto ele aparece no Instagram.",
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível enviar para o Instagram.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function conectar() {
+    if (!unidadeId) return;
+    setEnviando(true);
+    try {
+      await conectarInstagram(unidadeId);
+    } catch (e) {
+      setEnviando(false);
+      toast.error(e instanceof Error ? e.message : "Não foi possível conectar.");
+    }
+  }
+
+  return (
+    <>
+      <div className="c27-pub">
+        <button type="button" className="c27-btn c27-btn-2" onClick={() => abrir("programar")} disabled={!carregado}>
+          <CalendarClock /> Programar post
+        </button>
+        <button type="button" className="c27-btn c27-btn-ig" onClick={() => abrir("agora")} disabled={!carregado}>
+          <Send /> Postar agora
+        </button>
+      </div>
+      <Drawer open={aberto !== null} onOpenChange={(o) => !o && !enviando && setAberto(null)}>
+        <DrawerContent className="c27-gaveta">
+          <div className="c27-gaveta-in">
+            {aberto === "conectar" ? (
+              <>
+                <DrawerTitle className="c27-gaveta-t">Conecte o Instagram da unidade</DrawerTitle>
+                <DrawerDescription className="c27-gaveta-d">
+                  É uma vez só. Você entra com o Instagram da sua lavanderia e, daqui para frente, pode
+                  programar os posts ou postar na hora, direto por aqui.
+                </DrawerDescription>
+                <button type="button" className="c27-btn c27-btn-ig" onClick={conectar} disabled={enviando}>
+                  {enviando ? <Loader2 className="animate-spin" /> : <Instagram />}
+                  {enviando ? "Abrindo o Instagram..." : "Conectar Instagram"}
+                </button>
+              </>
+            ) : (
+              <>
+                <DrawerTitle className="c27-gaveta-t">
+                  {aberto === "programar" ? `Programar ${rotulo}` : `Postar ${rotulo} agora`}
+                </DrawerTitle>
+                <DrawerDescription className="c27-gaveta-d">
+                  Vai para o Instagram <b>@{conta?.username ?? "da unidade"}</b>, com a legenda pronta
+                  {aberto === "programar" ? ", no dia e horário que você escolher." : ". Sai em até 1 minuto."}
+                </DrawerDescription>
+                {aberto === "programar" && (
+                  <label className="c27-campo">
+                    <span>Dia e horário</span>
+                    <input
+                      type="datetime-local"
+                      value={quando}
+                      min={paraInput(new Date())}
+                      onChange={(e) => setQuando(e.target.value)}
+                    />
+                  </label>
+                )}
+                <button type="button" className="c27-btn" onClick={enviar} disabled={enviando}>
+                  {enviando ? <Loader2 className="animate-spin" /> : aberto === "programar" ? <CalendarClock /> : <Send />}
+                  {enviando ? "Enviando..." : aberto === "programar" ? "Programar" : "Postar agora"}
+                </button>
+              </>
+            )}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </>
+  );
+}
+
 function Legenda({ texto }: { texto: string }) {
   return (
     <div className="c27-leg">
@@ -948,6 +1100,12 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
 
   const ano = useMemo(() => gerarAno(u), [u]);
 
+  const [insta, setInsta] = useState<InstaEstado>({ unidadeId, conta: null, carregado: false });
+  useEffect(() => {
+    if (!unidadeId) return setInsta({ unidadeId: null, conta: null, carregado: true });
+    contaDaUnidade(unidadeId).then((conta) => setInsta({ unidadeId, conta, carregado: true }));
+  }, [unidadeId]);
+
   /** Guarda no Histórico cada arte salva (só com a unidade carregada). */
   const registrar: Registrar | null = unidadeId
     ? async (r, png, arquivo) => {
@@ -1043,6 +1201,7 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
   );
 
   return (
+    <InstaCtx.Provider value={insta}>
     <RegistroCtx.Provider value={registrar}>
       <div className="c27" ref={topo}>
         <Bolhas />
@@ -1140,6 +1299,47 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
                     {campo("preco", "Preço do ciclo", "R$ 16,90")}
                     {campo("preco_terca", "Preço na terça", "R$ 13,90")}
                   </div>
+                  {unidadeId && (
+                    <div className="c27-ig">
+                      <Instagram />
+                      <div>
+                        <b>{insta.conta ? `@${insta.conta.username ?? "conectado"}` : "Instagram da unidade"}</b>
+                        <small>
+                          {insta.conta
+                            ? "Conectado: dá para programar e postar direto daqui."
+                            : "Conecte para programar e postar direto daqui."}
+                        </small>
+                      </div>
+                      {insta.conta ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!confirm("Desconectar o Instagram da unidade? Os posts programados deixam de sair.")) return;
+                            try {
+                              await desconectarInstagram(unidadeId);
+                              setInsta({ unidadeId, conta: null, carregado: true });
+                              toast.success("Instagram desconectado.");
+                            } catch (e) {
+                              toast.error(e instanceof Error ? e.message : "Não foi possível desconectar.");
+                            }
+                          }}
+                        >
+                          Desconectar
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            conectarInstagram(unidadeId).catch((e) =>
+                              toast.error(e instanceof Error ? e.message : "Não foi possível conectar."),
+                            )
+                          }
+                        >
+                          Conectar
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <div className="c27-foto">
                     {foto ? <img src={foto} alt="Foto usada nas artes" /> : <ImageIcon />}
                     <div>
@@ -1194,6 +1394,7 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
         </Drawer>
       </div>
     </RegistroCtx.Provider>
+    </InstaCtx.Provider>
   );
 }
 
@@ -1429,7 +1630,20 @@ function VistaDia({
           {salvandoTodos ? <Loader2 className="animate-spin" /> : <Download />}
           {salvandoTodos ? "Gerando os 5 slides..." : "Salvar os 5 slides"}
         </button>
-        <Legenda texto={legCar} />
+        <div>
+          <PublicarBotoes
+            data={d.iso}
+            titulo={tituloCar}
+            legenda={legCar}
+            rotulo="carrossel"
+            gerar={async () => {
+              const out: { png: string; nome: string }[] = [];
+              for (const x of slides) out.push({ png: await gerarPng(semArte, x.slide), nome: x.arquivo });
+              return out;
+            }}
+          />
+          <Legenda texto={legCar} />
+        </div>
       </div>
     </>
   );
@@ -1438,31 +1652,38 @@ function VistaDia({
   const estatico = (e: Estatico, base: "verde" | "branco", n: number) => {
     const id = `p${n}`;
     const cta = ctaDaPeca(d, n + 1, v, u);
+    const arte: ArteProps = {
+      tarja: preencher(e.tarja, u),
+      imp: preencher(e.imp[v], u),
+      sub: preencher(e.sub, u),
+      cta: cta.curto,
+      fundo: V.fundo ?? base,
+      chip: V.chip,
+      foto: fotoDe(id, true),
+      rodape,
+    };
+    const arquivo = `${d.iso}-post${n}-${letra}`;
+    const titulo = `${arte.tarja} ${arte.imp}`;
+    const legenda = legendaBase(`${e.tarja} ${e.imp[v]}`, e.sub, cta.fala, u);
     return (
       <div className="c27-duas c27-duas-arte">
         <Arte
-          arquivo={`${d.iso}-post${n}-${letra}`}
+          arquivo={arquivo}
           rotulo="Salvar arte"
-          tarja={preencher(e.tarja, u)}
-          imp={preencher(e.imp[v], u)}
-          sub={preencher(e.sub, u)}
-          cta={cta.curto}
-          fundo={V.fundo ?? base}
-          chip={V.chip}
-          foto={fotoDe(id, true)}
-          rodape={rodape}
+          {...arte}
           onFoto={(url) => onFoto(chave(id), url)}
-          registro={{
-            data: d.iso,
-            peca: n === 1 ? "post1" : "post2",
-            versao: letra,
-            titulo: `${preencher(e.tarja, u)} ${preencher(e.imp[v], u)}`,
-            legenda: legendaBase(`${e.tarja} ${e.imp[v]}`, e.sub, cta.fala, u),
-          }}
+          registro={{ data: d.iso, peca: n === 1 ? "post1" : "post2", versao: letra, titulo, legenda }}
         />
         <aside className="c27-lado">
           <p className="c27-lado-t">Para postar</p>
-          <Legenda texto={legendaBase(`${e.tarja} ${e.imp[v]}`, e.sub, cta.fala, u)} />
+          <PublicarBotoes
+            data={d.iso}
+            titulo={titulo}
+            legenda={legenda}
+            rotulo="post"
+            gerar={async () => [{ png: await gerarPng(arte), nome: arquivo }]}
+          />
+          <Legenda texto={legenda} />
           {nota}
         </aside>
       </div>

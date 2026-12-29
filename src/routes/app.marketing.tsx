@@ -30,6 +30,7 @@ import {
 import { Link2 } from "lucide-react";
 import { LinkEditor } from "@/components/unidade/LinkEditor";
 import { Calendario2027Tab } from "@/components/marketing/Calendario2027Tab";
+import { cancelarPost, postsDaUnidade, type PostInstagram } from "@/lib/instagram";
 
 export const Route = createFileRoute("/app/marketing")({
   head: () => ({ meta: [{ title: "Marketing — Sistema Lavoura" }] }),
@@ -73,6 +74,19 @@ async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> 
 function MarketingPage() {
   const { unidadeId } = useFranqueado();
   const [activeTab, setActiveTab] = useState("link");
+
+  // Volta da conexão com o Instagram (feita pelo Turbo): avisa e abre o Calendário.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("instagram") === "ok") {
+      toast.success("Instagram conectado! Agora dá para programar e postar direto do Calendário.");
+      setActiveTab("calendario2027");
+    } else if (q.get("instagram_erro")) {
+      toast.error(`Instagram não conectado: ${q.get("instagram_erro")}`);
+      setActiveTab("calendario2027");
+    } else return;
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   return (
     <div className={
@@ -137,7 +151,10 @@ function MarketingPage() {
         </TabsContent>
 
         <TabsContent value="historico" className="mt-4">
-          <HistoricoTab unidadeId={unidadeId} />
+          <div className="space-y-6">
+            {unidadeId && <NoInstagram unidadeId={unidadeId} />}
+            <HistoricoTab unidadeId={unidadeId} />
+          </div>
         </TabsContent>
       </Tabs>
     </div>
@@ -356,6 +373,93 @@ function agrupar(posts: HistoricoPost[]) {
     grupos.set(k, [...(grupos.get(k) ?? []), p]);
   }
   return [...grupos.values()].map((g) => g.sort((a, b) => a.slide - b.slide));
+}
+
+const STATUS_IG: Record<string, { rotulo: string; cor: string }> = {
+  aprovado: { rotulo: "Programado", cor: "bg-sky-100 text-sky-800" },
+  rascunho: { rotulo: "Rascunho", cor: "bg-muted text-muted-foreground" },
+  publicando: { rotulo: "Publicando", cor: "bg-amber-100 text-amber-800" },
+  processando: { rotulo: "Publicando", cor: "bg-amber-100 text-amber-800" },
+  publicado: { rotulo: "Publicado", cor: "bg-emerald-100 text-emerald-800" },
+  erro: { rotulo: "Erro", cor: "bg-red-100 text-red-800" },
+};
+
+/** Posts mandados para o Instagram pelo Calendário: programados, publicados e com erro. */
+function NoInstagram({ unidadeId }: { unidadeId: string }) {
+  const [posts, setPosts] = useState<PostInstagram[] | null>(null);
+  useEffect(() => {
+    postsDaUnidade(unidadeId)
+      .then(setPosts)
+      .catch(() => setPosts([]));
+  }, [unidadeId]);
+  if (!posts?.length) return null;
+  const quando = (iso: string | null) =>
+    iso
+      ? new Date(iso).toLocaleString("pt-BR", {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-muted-foreground">No Instagram</p>
+      {posts.map((p) => {
+        const st = STATUS_IG[p.status] ?? { rotulo: p.status, cor: "bg-muted" };
+        return (
+          <Card key={p.id}>
+            <CardContent className="flex gap-3 p-3">
+              {p.capa ? (
+                <img src={p.capa} alt="" className="h-20 w-16 shrink-0 rounded-md border object-cover" />
+              ) : (
+                <div className="flex h-20 w-16 shrink-0 items-center justify-center rounded-md border border-dashed">
+                  <ImageIcon className="h-4 w-4" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${st.cor}`}>{st.rotulo}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {p.tipo === "carrossel" ? `Carrossel · ${p.imagens} slides` : "Post"} ·{" "}
+                    {p.status === "publicado" ? quando(p.publicado_em) : quando(p.agendado_para)}
+                  </span>
+                </div>
+                {p.titulo && <p className="truncate text-sm font-semibold">{p.titulo}</p>}
+                {p.erro && p.status === "erro" && <p className="text-xs text-red-700">{p.erro}</p>}
+                <div className="flex gap-3 text-xs font-semibold">
+                  {p.permalink && (
+                    <a href={p.permalink} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                      Ver no Instagram
+                    </a>
+                  )}
+                  {["aprovado", "rascunho", "erro"].includes(p.status) && (
+                    <button
+                      type="button"
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={async () => {
+                        if (!confirm("Cancelar este post? Ele não vai mais sair no Instagram.")) return;
+                        try {
+                          await cancelarPost(p.id);
+                          setPosts((x) => (x ?? []).filter((y) => y.id !== p.id));
+                          toast.success("Post cancelado.");
+                        } catch (e) {
+                          toast.error(e instanceof Error ? e.message : "Não foi possível cancelar.");
+                        }
+                      }}
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
 }
 
 function HistoricoTab({ unidadeId }: { unidadeId: string | null }) {

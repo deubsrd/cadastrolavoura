@@ -415,6 +415,16 @@
 .c27-btn svg { width: 18px; height: 18px; flex: none; }
 .c27-btn-2 { min-height: 46px; background: rgba(253,253,253,.08); border: 2px solid rgba(253,253,253,.2); box-shadow: none; font-size: 15px; }
 .c27-btn-2:active { box-shadow: none; }
+.c27-btn-ig { background: linear-gradient(90deg, #f58529, #dd2a7b 55%, #8134af); box-shadow: 0 5px 0 #6b2a8f; }
+.c27-btn-ig:active { box-shadow: 0 2px 0 #6b2a8f; }
+.c27-pub { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.c27-pub .c27-btn { margin-top: 0; min-height: 46px; padding: 0 10px; font-size: 14.5px; }
+.c27-ig { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: rgba(253,253,253,.06); border: 1px solid rgba(253,253,253,.12); }
+.c27-ig > svg { width: 22px; height: 22px; flex: none; color: #dd2a7b; }
+.c27-ig div { flex: 1; min-width: 0; }
+.c27-ig b { display: block; font-size: 15px; }
+.c27-ig small { color: rgba(253,253,253,.65); font-size: 13px; }
+.c27-ig button { flex: none; padding: 8px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 800; border: 2px solid rgba(253,253,253,.25); }
 .c27-leg summary { display: flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 8px; cursor: pointer; font-size: 14.5px; font-weight: 800; color: rgba(253,253,253,.82); list-style: none; }
 .c27-leg summary::-webkit-details-marker { display: none; }
 .c27-leg summary svg { width: 18px; height: 18px; transition: transform .2s; }
