@@ -506,6 +506,7 @@
 @media (min-width: 1000px) {
   .c27-duas { grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
   .c27-duas-arte { grid-template-columns: 380px minmax(0, 1fr); }
+  .c27-duas-story { grid-template-columns: 320px minmax(0, 1fr); }
   .c27-lado { position: sticky; top: 96px; }
   .c27-slides { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0 0 4px; overflow: visible; }
   .c27-car-acoes { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -524,3 +525,6 @@
   .lv-side-bolhas, .lvh-bolhas, .lv-prev::after, .lvh-btn-on::after { display: none; }
   .lv-drum { animation: none; }
 }
+/* Story no celular: arte mais estreita para não ocupar duas telas */
+.c27-duas-story > .c27-arte { max-width: 340px; margin-inline: auto; width: 100%; }
+.c27-lado .c27-pub + .c27-dica { margin-top: 12px; }

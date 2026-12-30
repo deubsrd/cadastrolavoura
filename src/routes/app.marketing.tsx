@@ -349,7 +349,7 @@ function CalendarioTab() {
 type HistoricoPost = {
   id: string;
   data_post: string;
-  peca: "carrossel" | "post1" | "post2";
+  peca: "carrossel" | "post1" | "post2" | "story";
   versao: string;
   slide: number;
   titulo: string | null;
@@ -363,6 +363,7 @@ const PECA_NOME: Record<string, string> = {
   carrossel: "Carrossel",
   post1: "Post 1",
   post2: "Post 2",
+  story: "Story",
 };
 
 /** Agrupa as artes salvas por dia de postagem e por peça (o carrossel junta os slides). */
@@ -422,7 +423,7 @@ function NoInstagram({ unidadeId }: { unidadeId: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${st.cor}`}>{st.rotulo}</span>
                   <span className="text-xs text-muted-foreground">
-                    {p.tipo === "carrossel" ? `Carrossel · ${p.imagens} slides` : "Post"} ·{" "}
+                    {p.tipo === "carrossel" ? `Carrossel · ${p.imagens} slides` : p.tipo === "story" ? "Story" : "Post"} ·{" "}
                     {p.status === "publicado" ? quando(p.publicado_em) : quando(p.agendado_para)}
                   </span>
                 </div>
@@ -580,7 +581,7 @@ function HistoricoTab({ unidadeId }: { unidadeId: string | null }) {
                         src={x.url}
                         alt={`${PECA_NOME[x.peca]}${x.slide ? ` slide ${x.slide}` : ""}`}
                         className="h-36 w-auto rounded-md border border-border"
-                        style={{ aspectRatio: "4 / 5" }}
+                        style={{ aspectRatio: x.peca === "story" ? "9 / 16" : "4 / 5" }}
                       />
                       <span className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded bg-black/60 py-1 text-[11px] font-semibold text-white opacity-90">
                         <Download className="h-3 w-3" />

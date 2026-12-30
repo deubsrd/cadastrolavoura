@@ -36,6 +36,7 @@ import {
   Instagram,
   Send,
   LayoutGrid,
+  Smartphone,
   Loader2,
   Save,
   Trash2,
@@ -105,18 +106,22 @@ type ArteProps = {
   rodape: string;
   /** Título longo em várias linhas (carrossel). Quando vem, substitui a palavra de impacto. */
   titulo?: string;
+  /** Story: 1080x1920, com margem livre em cima e embaixo para a barra do Instagram. */
+  formato?: "story";
 };
+const alturaDe = (a: { formato?: "story" }) => (a.formato === "story" ? 1920 : 1350);
 
 const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
-  ({ tarja, imp, sub, cta, fundo, chip, selo, foto, rodape, titulo }, ref) => {
+  ({ tarja, imp, sub, cta, fundo, chip, selo, foto, rodape, titulo, formato }, ref) => {
+    const story = formato === "story";
     const escuro = fundo === "verde" || !!foto;
-    const fsImp = Math.round(Math.min(220, 900 / (0.66 * Math.max(imp.length, 1))));
-    const fsTarja = Math.round(Math.min(58, 820 / (0.62 * Math.max(tarja.length, 1))));
+    const fsImp = Math.round(Math.min(story ? 280 : 220, 900 / (0.66 * Math.max(imp.length, 1))));
+    const fsTarja = Math.round(Math.min(story ? 70 : 58, 820 / (0.62 * Math.max(tarja.length, 1))));
     const nTit = titulo?.length ?? 0;
     const fsTit = nTit <= 18 ? 132 : nTit <= 32 ? 112 : nTit <= 48 ? 96 : nTit <= 70 ? 82 : 68;
     const pilula: CSSProperties = {
       position: "absolute",
-      top: 60,
+      top: story ? 250 : 60,
       color: "#fff",
       fontWeight: 900,
       borderRadius: 999,
@@ -127,7 +132,7 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
         ref={ref}
         style={{
           width: 1080,
-          height: 1350,
+          height: story ? 1920 : 1350,
           position: "relative",
           overflow: "hidden",
           background: fundo === "verde" ? VERDE : CLARO,
@@ -191,7 +196,7 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
         )}
         <div
           style={{
-            marginTop: 72,
+            marginTop: story ? 300 : 72,
             fontSize: 28,
             fontWeight: 800,
             letterSpacing: 5,
@@ -203,7 +208,7 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
         </div>
         <div
           style={{
-            marginTop: titulo ? 170 : 230,
+            marginTop: story ? 250 : titulo ? 170 : 230,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -272,8 +277,8 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
         {sub && (
           <div
             style={{
-              marginTop: 48,
-              fontSize: 50,
+              marginTop: story ? 70 : 48,
+              fontSize: story ? 60 : 50,
               fontWeight: 800,
               textAlign: "center",
               maxWidth: 860,
@@ -287,7 +292,7 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
         <div
           style={{
             marginTop: "auto",
-            marginBottom: 54,
+            marginBottom: story ? 300 : 54,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -298,15 +303,15 @@ const ArteCheia = forwardRef<HTMLDivElement, ArteProps>(
           <img
             src={escuro ? logoBranca : logoEscura}
             alt="Lavoura – Lavanderia de Autosserviço"
-            style={{ width: 380, height: "auto" }}
+            style={{ width: story ? 440 : 380, height: "auto" }}
           />
           <div
             style={{
-              fontSize: 38,
+              fontSize: story ? 46 : 38,
               fontWeight: 800,
               color: "#fff",
               background: LARANJA,
-              padding: "16px 40px",
+              padding: story ? "20px 52px" : "16px 40px",
               borderRadius: 999,
               textAlign: "center",
               maxWidth: 900,
@@ -665,7 +670,7 @@ function baixarArquivo(nome: string, conteudo: Blob) {
 // ---------------------------------------------------------------------------
 export type Registro = {
   data: string;
-  peca: "carrossel" | "post1" | "post2";
+  peca: "carrossel" | "post1" | "post2" | "story";
   versao: "A" | "B";
   slide?: number;
   titulo: string;
@@ -800,11 +805,15 @@ function Arte({
   return (
     <div className="c27-arte">
       {etiqueta && <p className="c27-arte-t">{etiqueta}</p>}
-      <div ref={caixa} className="c27-arte-cx">
+      <div
+        ref={caixa}
+        className="c27-arte-cx"
+        style={!slide && arte.formato === "story" ? { aspectRatio: "9 / 16" } : undefined}
+      >
         <div
           style={{
             width: 1080,
-            height: 1350,
+            height: slide ? 1350 : alturaDe(arte),
             transform: `scale(${escala})`,
             transformOrigin: "0 0",
           }}
@@ -874,7 +883,10 @@ function PublicarBotoes({
   legenda,
   gerar,
   rotulo,
+  story,
 }: {
+  /** Story (vai para os stories, não para o feed). */
+  story?: boolean;
   /** Dia da postagem no calendário (AAAA-MM-DD): sugere o horário. */
   data: string;
   titulo: string;
@@ -907,7 +919,7 @@ function PublicarBotoes({
     setEnviando(true);
     try {
       const pngs = await gerar();
-      await publicarNoInstagram({ unidadeId, data, pngs, legenda, titulo, quando: alvo });
+      await publicarNoInstagram({ unidadeId, data, pngs, legenda, titulo, quando: alvo, story });
       setAberto(null);
       toast.success(
         alvo
@@ -936,7 +948,7 @@ function PublicarBotoes({
     <>
       <div className="c27-pub">
         <button type="button" className="c27-btn c27-btn-2" onClick={() => abrir("programar")} disabled={!carregado}>
-          <CalendarClock /> Programar post
+          <CalendarClock /> Programar {story ? "story" : "post"}
         </button>
         <button type="button" className="c27-btn c27-btn-ig" onClick={() => abrir("agora")} disabled={!carregado}>
           <Send /> Postar agora
@@ -963,7 +975,8 @@ function PublicarBotoes({
                   {aberto === "programar" ? `Programar ${rotulo}` : `Postar ${rotulo} agora`}
                 </DrawerTitle>
                 <DrawerDescription className="c27-gaveta-d">
-                  Vai para o Instagram <b>@{conta?.username ?? "da unidade"}</b>, com a legenda pronta
+                  Vai para {story ? "os stories do" : "o"} Instagram <b>@{conta?.username ?? "da unidade"}</b>
+                  {story ? "" : ", com a legenda pronta"}
                   {aberto === "programar" ? ", no dia e horário que você escolher." : ". Sai em até 1 minuto."}
                 </DrawerDescription>
                 {aberto === "programar" && (
@@ -1401,12 +1414,13 @@ export function Calendario2027Tab({ unidadeId }: { unidadeId: string | null }) {
 // ---------------------------------------------------------------------------
 // Visão do dia
 // ---------------------------------------------------------------------------
-type PecaId = "reels" | "carrossel" | "post1" | "post2";
+type PecaId = "reels" | "carrossel" | "post1" | "post2" | "story";
 const PECAS: { id: PecaId; nome: string; tipo: string; Icone: typeof Video }[] = [
   { id: "reels", nome: "Reels", tipo: "Roteiro", Icone: Clapperboard },
   { id: "carrossel", nome: "Carrossel", tipo: "5 slides", Icone: Images },
   { id: "post1", nome: "Post 1", tipo: "Arte", Icone: LayoutGrid },
   { id: "post2", nome: "Post 2", tipo: "Arte", Icone: LayoutGrid },
+  { id: "story", nome: "Story", tipo: "Arte 9:16", Icone: Smartphone },
 ];
 
 function VistaDia({
@@ -1690,6 +1704,52 @@ function VistaDia({
     );
   };
 
+  // ----- Story (1080x1920): o tema do dia em tela cheia, com a chamada para o direct
+  const story = () => {
+    const id = "st";
+    const cta = ctaDaPeca(d, 3, v, u);
+    const arte: ArteProps = {
+      formato: "story",
+      tarja: preencher(d.e1.tarja, u),
+      imp: preencher(d.e1.imp[v], u),
+      sub: preencher(d.e1.sub, u),
+      cta: cta.curto,
+      fundo: V.fundo ?? (v ? "branco" : "verde"),
+      chip: V.chip,
+      foto: fotoDe(id, true),
+      rodape,
+    };
+    const arquivo = `${d.iso}-story-${letra}`;
+    const titulo = `${arte.tarja} ${arte.imp}`;
+    return (
+      <div className="c27-duas c27-duas-arte c27-duas-story">
+        <Arte
+          arquivo={arquivo}
+          rotulo="Salvar story"
+          {...arte}
+          onFoto={(url) => onFoto(chave(id), url)}
+          registro={{ data: d.iso, peca: "story", versao: letra, titulo, legenda: "" }}
+        />
+        <aside className="c27-lado">
+          <p className="c27-lado-t">Para postar</p>
+          <PublicarBotoes
+            data={d.iso}
+            titulo={titulo}
+            legenda=""
+            rotulo="story"
+            story
+            gerar={async () => [{ png: await gerarPng(arte), nome: arquivo }]}
+          />
+          <p className="c27-dica">
+            Story não tem legenda. Se postar pelo app do Instagram, dá para colocar uma enquete ou
+            o link do WhatsApp no espaço livre da arte.
+          </p>
+          {nota}
+        </aside>
+      </div>
+    );
+  };
+
   const atual = PECAS.find((p) => p.id === peca)!;
 
   return (
@@ -1779,6 +1839,7 @@ function VistaDia({
         {peca === "carrossel" && carrossel()}
         {peca === "post1" && estatico(d.e1, "branco", 1)}
         {peca === "post2" && estatico(d.e2, "verde", 2)}
+        {peca === "story" && story()}
       </article>
     </div>
   );

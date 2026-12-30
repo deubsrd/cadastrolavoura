@@ -55,14 +55,14 @@ export async function desconectarInstagram(unidadeId: string): Promise<void> {
   if (error) throw error;
 }
 
-/** O Instagram só aceita JPEG: converte o PNG da arte para JPEG 1080x1350. */
+/** O Instagram só aceita JPEG: converte o PNG da arte para JPEG (1080x1350 no feed, 1080x1920 no story). */
 async function pngParaJpeg(png: string): Promise<Blob> {
   const img = new Image();
   img.src = png;
   await img.decode();
   const c = document.createElement("canvas");
   c.width = 1080;
-  c.height = 1350;
+  c.height = Math.round((1080 * img.naturalHeight) / img.naturalWidth);
   const g = c.getContext("2d")!;
   g.fillStyle = "#ffffff";
   g.fillRect(0, 0, c.width, c.height);
@@ -80,8 +80,10 @@ export async function publicarNoInstagram(opts: {
   legenda: string;
   titulo: string;
   quando: Date | null;
+  /** Vai para os stories (uma imagem). */
+  story?: boolean;
 }): Promise<string> {
-  const { unidadeId, data, pngs, legenda, titulo, quando } = opts;
+  const { unidadeId, data, pngs, legenda, titulo, quando, story } = opts;
   const carimbo = Date.now();
   const urls: string[] = [];
   for (const { png, nome } of pngs) {
@@ -94,7 +96,7 @@ export async function publicarNoInstagram(opts: {
   }
   const { data: id, error } = await supabase.rpc("programar_post_unidade", {
     p_unidade: unidadeId,
-    p_tipo: urls.length > 1 ? "carrossel" : "imagem",
+    p_tipo: story ? "story" : urls.length > 1 ? "carrossel" : "imagem",
     p_legenda: legenda,
     p_quando: quando ? quando.toISOString() : null,
     p_urls: urls,
